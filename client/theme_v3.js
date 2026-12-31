@@ -120,6 +120,13 @@
     const it = document.createElement('button'); it.type = 'button'; it.id = 'v3Kurum'; it.setAttribute('role', 'menuitem');
     it.innerHTML = '<span class="ic" aria-hidden="true">🏛️</span><span>Kurum: logo, palet, yazı tipi</span>';
     const hr = m.querySelector('hr'); m.insertBefore(it, hr || null);
+    const sp = $id('btnStartPresent');
+    if (sp && !$id('v3Sunum')) {
+      const s2 = document.createElement('button'); s2.type = 'button'; s2.id = 'v3Sunum'; s2.setAttribute('role', 'menuitem');
+      s2.innerHTML = '<span class="ic" aria-hidden="true">▶️</span><span>Sunum modu</span>';
+      m.insertBefore(s2, it);
+      s2.addEventListener('click', e => { e.stopPropagation(); m.classList.add('hidden'); const mb = $id('mdiMoreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); sp.click(); });
+    }
     it.addEventListener('click', e => {
       e.stopPropagation(); const mb = $id('mdiMoreBtn'), r = mb ? mb.getBoundingClientRect() : { bottom: 56, right: innerWidth - 8 };
       m.classList.add('hidden'); if (mb) mb.setAttribute('aria-expanded', 'false');
@@ -246,7 +253,6 @@ html.dark #tplActions #tplNew{background:#8f1860!important;border-color:#8f1860!
 /* 7) yinelenen başlık düğmeleri: Yeni tasarım, Tema ve Yardım "⋯" menüsünde (mobilde zaten öyleydi) */
 body:not(.home-open) header #btnNewDesign,body:not(.home-open) header #btnToggleTheme,body:not(.home-open) header #btnHelp{display:none!important}
 #mdiMoreMenu .mo{display:flex!important}
-@media (min-width:900px){#btnStartPresent .hb-l{display:inline!important}}
 /* 8) Düzenle paneli: "Sayfa boyutu" iki kez görünmesin (aşağıdaki bölüm aynı işi yapıyor) */
 #pane-arrange [data-act="go-size"]{display:none!important}
 #pane-arrange .grid:has(>[data-act="go-size"]){grid-template-columns:1fr!important}
@@ -256,7 +262,7 @@ html.dark .mdu-menu{background:#0c0c0f!important;border-color:#27272a!important}
 html.dark .mdu-menu button:hover{background:#18181b!important}
 html.dark .mdu-menu hr{border-color:#27272a!important}
 /* 10) MAÜ Kurum menüsü tema renklerinde; başlıktaki düğme gizli (⋯ menüsünden açılır) */
-body:not(.home-open) header #mkuBtn{display:none!important}
+body:not(.home-open) header #mkuBtn,body:not(.home-open) header #btnStartPresent{display:none!important}
 .mku-eb{border:1px solid #3f3f46!important;background:transparent!important;background-image:none!important;color:#e4e4e7!important;box-shadow:none!important}
 .mku-eb:hover{border-color:#8f1860!important;color:#fff!important}
 html:not(.dark) .mku-eb{border-color:#d4d4d8!important;color:#27272a!important}
