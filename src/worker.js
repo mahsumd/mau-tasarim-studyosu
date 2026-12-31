@@ -108,7 +108,7 @@ function App(req, env, ctx, url) {
   const audit = (actor, action, target, detail) => run('INSERT INTO audit(ts,actor,action,target,detail) VALUES(?,?,?,?,?)', now(), actor || 'sistem', action, target || '', String(detail || '').slice(0, 300));
   async function settings() {
     let s = {}; try { const c = await one("SELECT v FROM config WHERE k='settings'"); if (c) s = JSON.parse(c.v); } catch (e) { }
-    return { signup: s.signup === undefined ? ENV_SIGNUP : !!s.signup, quotaMB: +s.quotaMB > 0 ? +s.quotaMB : ENV_QUOTA, announce: String(s.announce || s.announcement || ''), annLevel: ['info', 'warn', 'ok'].includes(s.annLevel) ? s.annLevel : 'info', domains: Array.isArray(s.domains) ? s.domains : cleanDomains(env.ALLOWED_DOMAINS ?? 'artuklu.edu.tr'), maintenance: !!s.maintenance, mmsg: String(s.mmsg || '') };
+    return { signup: s.signup === undefined ? ENV_SIGNUP : !!s.signup, quotaMB: +s.quotaMB > 0 ? +s.quotaMB : ENV_QUOTA, announce: String(s.announce || s.announcement || ''), annLevel: ['info', 'warn', 'ok'].includes(s.annLevel) ? s.annLevel : 'info', domains: Array.isArray(s.domains) ? s.domains : cleanDomains(env.ALLOWED_DOMAINS ?? 'artuklu.edu.tr'), maintenance: !!s.maintenance, mmsg: String(s.mmsg || ''), features: cleanFeat(s.features) };
   }
   const DOWN = ST => fail(503, ST.mmsg || 'Sistem bakımda. Lütfen daha sonra tekrar deneyin.');
   /* Kurum profili (kuruma özel sürüm): ad, logo, renk paleti, yazı tipleri, marka kilidi, e-posta istisnaları */
@@ -118,7 +118,12 @@ function App(req, env, ctx, url) {
   }
   async function aiCfg() {
     let o = {}; try { const c = await one("SELECT v FROM config WHERE k='ai'"); if (c) o = JSON.parse(c.v); } catch (e) { }
-    return { on: o.on === undefined ? true : !!o.on, image: o.image === undefined ? true : !!o.image, translate: o.translate === undefined ? true : !!o.translate, textDay: Number.isFinite(+o.textDay) && o.textDay !== null && o.textDay !== '' ? +o.textDay : 40, imageDay: Number.isFinite(+o.imageDay) && o.imageDay !== null && o.imageDay !== '' ? +o.imageDay : 5 };
+    const num = (v, d) => Number.isFinite(+v) && v !== null && v !== '' ? +v : d;
+    const models = Array.isArray(o.models) ? o.models.filter(k => IMG[k]) : Object.keys(IMG).filter(k => k !== 'tipografi');
+    const users = {}; if (o.users && typeof o.users === 'object') for (const [k, v] of Object.entries(o.users).slice(0, 2000)) if (/^[a-f0-9]{24}$/.test(k) && v && typeof v === 'object') users[k] = { ban: !!v.ban, t: v.t === null || v.t === undefined || v.t === '' ? null : Math.max(0, Math.min(5000, Math.round(+v.t) || 0)), i: v.i === null || v.i === undefined || v.i === '' ? null : Math.max(0, Math.min(1000, Math.round(+v.i) || 0)) };
+    return { on: o.on === undefined ? true : !!o.on, image: o.image === undefined ? true : !!o.image, translate: o.translate === undefined ? true : !!o.translate, critique: o.critique === undefined ? true : !!o.critique,
+      textDay: num(o.textDay, 40), imageDay: num(o.imageDay, 5), typoDay: num(o.typoDay, 1), imageModel: IMG[o.imageModel] ? o.imageModel : 'pro', models: models.length ? models : ['pro'],
+      smart: o.smart === undefined ? true : !!o.smart, brand: o.brand === undefined ? true : !!o.brand, users };
   }
   const exempt = async email => { if (env.ADMIN_EMAIL && email === String(env.ADMIN_EMAIL).trim().toLowerCase()) return true; return (await org()).exceptions.includes(email); };
   async function addUser(email, name, pw, role) { const salt = rid(16), id = rid(); await run('INSERT INTO users(id,email,name,salt,hash,role,created) VALUES(?,?,?,?,?,?,?)', id, email, name, salt, await hashPw(pw, salt), role, now()); return id; }
@@ -184,7 +189,7 @@ function App(req, env, ctx, url) {
     }
     if (!p.startsWith('/api/')) throw fail(404, 'Bulunamadı');
     const u = await authUser(), ST = await settings();
-    if (m === 'GET' && p === '/api/me') { if (u) ctx.waitUntil(run('UPDATE users SET seen=? WHERE id=?', now(), u.id)); return json(200, { user: u ? pub(u) : null, signup: ST.signup, announce: u ? ST.announce : '', annLevel: ST.annLevel, maintenance: ST.maintenance ? { msg: ST.mmsg || 'Sistem bakımda.' } : null, domains: ST.domains, imp: u && u.imp ? { admin: u.imp.admin } : null, mail: MAIL }); }
+    if (m === 'GET' && p === '/api/me') { if (u) ctx.waitUntil(run('UPDATE users SET seen=? WHERE id=?', now(), u.id)); return json(200, { user: u ? pub(u) : null, signup: ST.signup, announce: u ? ST.announce : '', annLevel: ST.annLevel, maintenance: ST.maintenance ? { msg: ST.mmsg || 'Sistem bakımda.' } : null, domains: ST.domains, imp: u && u.imp ? { admin: u.imp.admin } : null, mail: MAIL, features: ST.features }); }
     if (m === 'GET' && p === '/api/org') { const o = await org(); delete o.exceptions; return json(200, o); }
     if (m === 'POST' && p === '/api/register') {
       if (ST.maintenance) throw DOWN(ST); if (!ST.signup) throw fail(403, 'Üyelik şu an kapalı'); if (await limited('reg', 40)) throw fail(429, 'Çok fazla deneme, biraz bekleyin');
@@ -225,60 +230,115 @@ function App(req, env, ctx, url) {
     // --- Yapay zekâ (Cloudflare Workers AI; ücretsiz planda günde 10 000 Neuron). Ayarlar: config 'ai' ---
     const AIC = await aiCfg(), AIOK = !!env.AI, isAdm = u.role === 'admin', day = new Date().toISOString().slice(0, 10);
     const aiKey = (kind, id) => 'ai:' + kind + ':' + id + ':' + day;
-    const aiUsed = async kind => { const c = await one('SELECT n FROM counters WHERE k=?', aiKey(kind, u.id)); return c ? c.n : 0; };
+    const aiUsed = async (kind, id) => { const c = await one('SELECT n FROM counters WHERE k=?', aiKey(kind, id || u.id)); return c ? c.n : 0; };
+    const UO = AIC.users[u.id] || {};
+    const aiLimit = kind => kind === 'it' ? (UO.i !== null && UO.i !== undefined ? Math.min(UO.i, AIC.typoDay) : AIC.typoDay) : kind === 'i' ? (UO.i !== null && UO.i !== undefined ? UO.i : AIC.imageDay) : (UO.t !== null && UO.t !== undefined ? UO.t : AIC.textDay);
     async function aiGate(kind) {
       if (!AIOK) throw fail(503, 'Yapay zekâ bağlantısı yok (Workers AI). Yönetici wrangler.jsonc içine "ai" bağlantısını ekleyip yeniden yayınlamalı.');
       if (!AIC.on) throw fail(403, 'Yapay zekâ yönetici tarafından kapatıldı');
-      if (kind === 'i' && !AIC.image) throw fail(403, 'Görsel üretimi yönetici tarafından kapatıldı');
-      if (!isAdm) { const lim = kind === 'i' ? AIC.imageDay : AIC.textDay; if (await aiUsed(kind) >= lim) throw fail(429, 'Bugünkü yapay zekâ ' + (kind === 'i' ? 'görsel' : 'metin') + ' hakkınız doldu (' + lim + '). Yarın yenilenir.'); }
+      if (!isAdm && !ST.features.ai) throw fail(403, 'Yapay zekâ özelliği yönetici tarafından kapatıldı');
+      if (!isAdm && UO.ban) throw fail(403, 'Hesabınız için yapay zekâ kullanımı yönetici tarafından kapatıldı');
+      if ((kind === 'i' || kind === 'it') && !AIC.image) throw fail(403, 'Görsel üretimi yönetici tarafından kapatıldı');
+      if (!isAdm) { const lim = aiLimit(kind); if (await aiUsed(kind) >= lim) throw fail(429, 'Bugünkü yapay zekâ ' + (kind === 'it' ? 'yazılı tasarım (tipografi) görseli' : kind === 'i' ? 'görsel' : 'metin') + ' hakkınız doldu (' + lim + '). Yarın yenilenir.'); }
     }
-    const aiCount = async kind => { const k = aiKey(kind, u.id), c = await one('SELECT n FROM counters WHERE k=?', k); await run('INSERT OR REPLACE INTO counters(k,n,exp) VALUES(?,?,?)', k, (c ? c.n : 0) + 1, now() + 3 * 864e5); };
+    const bump = async (k, by, ttl) => { const c = await one('SELECT n FROM counters WHERE k=?', k); await run('INSERT OR REPLACE INTO counters(k,n,exp) VALUES(?,?,?)', k, (c ? c.n : 0) + by, now() + ttl); };
+    /* kullanım: kişi/gün (hak takibi) + günlük toplam ve model bazında istatistik (yönetici paneli, 35 gün) + yaklaşık Neuron */
+    const aiCount = async (kind, model, neurons) => { await bump(aiKey(kind, u.id), 1, 3 * 864e5); await bump('aist:' + day + ':' + kind, 1, 35 * 864e5); if (model) await bump('aism:' + day + ':' + model, 1, 35 * 864e5); if (neurons) await bump('aine:' + day, Math.round(neurons), 35 * 864e5); };
     async function aiRun(model, inp) {
       try { return await env.AI.run(model, inp); }
       catch (e) { const t = String(e && e.message || e); if (/3036|neuron|daily free|limit/i.test(t)) throw fail(503, 'Cloudflare yapay zekâ ücretsiz kotası doldu; her gün 03:00\'te (TSİ) yenilenir.'); console.error(e); throw fail(502, 'Yapay zekâ yanıt vermedi: ' + t.slice(0, 120)); }
     }
     const aiText = r => { let t = r == null ? '' : typeof r === 'string' ? r : typeof r.response === 'string' ? r.response : (r.response && typeof r.response === 'object') ? JSON.stringify(r.response) : (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || r.result || ''; return String(t).replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '').trim(); };
     const AI_MODELS = aiModels(env);
-    const chat = async (sys, usr, max = 700) => {
-      const inp = { messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }], max_tokens: max, temperature: 0.4 };
+    const chat = async (sys, usr, max = 700, temp = 0.4) => {
+      const inp = { messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }], max_tokens: max, temperature: temp };
       try { const t = aiText(await aiRun(AI_MODELS.text, { ...inp, chat_template_kwargs: { enable_thinking: false } })); if (t) return t; }
       catch (e) { if (e.code === 503 || !AI_MODELS.text2) throw e; }
       return aiText(await aiRun(AI_MODELS.text2, inp));   // yedek model
     };
     const m2m = async (text, src, tgt) => { if (!text.trim()) return ''; const r = await aiRun(AI_MODELS.translate, { text, source_lang: src, target_lang: tgt }); return String((r && (r.translated_text || r.response)) || '').trim(); };
-    if (m === 'GET' && p === '/api/ai') return json(200, { on: AIOK && AIC.on, connected: AIOK, image: AIOK && AIC.on && AIC.image, translate: AIOK && AIC.on && AIC.translate, textDay: AIC.textDay, imageDay: AIC.imageDay, admin: isAdm, used: { text: await aiUsed('t'), image: await aiUsed('i') } });
+    const jsonOf = t => { const mm = String(t || '').replace(/```(?:json)?/gi, '').match(/\{[\s\S]*\}/); try { return JSON.parse(mm ? mm[0] : '{}'); } catch (e) { return null; } };
+    const imgModels = () => AIC.models.map(k => ({ k, label: IMG[k].label, refs: IMG[k].refs || 0, text: !!IMG[k].text, n: IMG[k].n }));
+    if (m === 'GET' && p === '/api/ai') return json(200, { on: AIOK && AIC.on && (isAdm || ST.features.ai) && !(UO.ban && !isAdm), connected: AIOK, image: AIOK && AIC.on && AIC.image, translate: AIOK && AIC.on && AIC.translate, critique: AIOK && AIC.on && AIC.critique,
+      textDay: aiLimit('t'), imageDay: aiLimit('i'), typoDay: aiLimit('it'), admin: isAdm, used: { text: await aiUsed('t'), image: await aiUsed('i'), typo: await aiUsed('it') },
+      models: imgModels(), imageModel: AIC.imageModel, smart: AIC.smart, brand: AIC.brand, aspects: Object.keys(ASPECT), styles: Object.keys(STYLES).map(k => ({ k, label: STYLES[k][0] })) });
     if (m === 'POST' && p === '/api/ai/brief') {
       await aiGate('t'); const b = await readBody(req, 20000), text = String(b.text || '').trim().slice(0, 1500); if (!text) throw fail(400, 'İstek metni boş');
-      const out = await chat('Sen bir üniversite kurumsal iletişim asistanısın. Kullanıcının afiş/duyuru isteğinden alanları çıkar. YALNIZCA şu JSON nesnesini döndür, başka hiçbir şey yazma: {"title":"","sub":"","date":"","time":"","place":"","speakers":[],"org":""}. Kurallar: title kısa ve çarpıcı Türkçe başlık (en çok 8 kelime, metinde yoksa uygun bir başlık üret); sub tek cümlelik alt başlık; date "12 Mayıs 2027" biçiminde; time "14:00"; speakers unvanlarıyla en çok 4 kişi; bilinmeyen alanı boş bırak; uydurma tarih, yer veya kişi yazma.', text, 500);
-      await aiCount('t'); let j = {}; const mm = out.match(/\{[\s\S]*\}/); try { j = JSON.parse(mm ? mm[0] : '{}'); } catch (e) { throw fail(502, 'Yapay zekâ yanıtı anlaşılamadı'); }
+      const out = await chat('Sen bir üniversite kurumsal iletişim asistanısın. Kullanıcının afiş/duyuru isteğinden alanları çıkar. YALNIZCA şu JSON nesnesini döndür, başka hiçbir şey yazma: {"title":"","sub":"","date":"","time":"","place":"","speakers":[],"org":"","mood":"","visual":""}. Kurallar: title kısa ve çarpıcı Türkçe başlık (en çok 8 kelime, metinde yoksa uygun bir başlık üret); sub tek cümlelik alt başlık; date "12 Mayıs 2027" biçiminde; time "14:00"; speakers unvanlarıyla en çok 4 kişi; mood tek kelime (resmi, enerjik, sakin, şık, akademik, kutlama, anma); visual: bu etkinliğin afiş arka planı için İngilizce, yazısız, 1 cümlelik görsel tarifi; bilinmeyen alanı boş bırak; uydurma tarih, yer veya kişi yazma.', text, 600);
+      await aiCount('t', 'text'); const j = jsonOf(out); if (!j) throw fail(502, 'Yapay zekâ yanıtı anlaşılamadı');
       const cl = (v, n) => String(v == null ? '' : v).replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
-      return json(200, { title: cl(j.title, 120), sub: cl(j.sub, 200), date: cl(j.date, 60), time: cl(j.time, 30), place: cl(j.place, 120), speakers: (Array.isArray(j.speakers) ? j.speakers : []).map(x => cl(x, 80)).filter(Boolean).slice(0, 4), org: cl(j.org, 120) });
+      return json(200, { title: cl(j.title, 120), sub: cl(j.sub, 200), date: cl(j.date, 60), time: cl(j.time, 30), place: cl(j.place, 120), speakers: (Array.isArray(j.speakers) ? j.speakers : []).map(x => cl(x, 80)).filter(Boolean).slice(0, 4), org: cl(j.org, 120), mood: cl(j.mood, 30), visual: cl(j.visual, 300) });
     }
     if (m === 'POST' && p === '/api/ai/text') {
-      const b = await readBody(req, 40000), op = String(b.op || ''), text = String(b.text || '').trim().slice(0, 4000);
-      const OPS = { duzelt: 'Metindeki yazım, noktalama ve dil bilgisi hatalarını düzelt; anlamı ve üslubu değiştirme.', kisalt: 'Metni anlamını koruyarak yaklaşık yarı uzunluğa kısalt.', resmi: 'Metni bir üniversitenin resmî kurumsal diline uygun, saygılı ve akıcı biçimde yeniden yaz.', carpici: 'Metni sosyal medya için daha çarpıcı, enerjik ve akılda kalıcı yeniden yaz; abartma, emoji kullanma.', baslik: 'Bu metin için 3 farklı kısa ve çarpıcı Türkçe afiş başlığı öner. Her birini ayrı satıra yaz, açıklama ekleme.', slogan: 'Bu metin için 3 farklı kısa Türkçe slogan öner. Her birini ayrı satıra yaz, açıklama ekleme.', ingilizce: 'Metni doğal ve akıcı İngilizceye çevir.', aciklama: 'Bu afiş/duyuru için Instagram ve LinkedIn paylaşımına uygun, 2-3 cümlelik Türkçe açıklama metni ve sonunda 3-5 uygun hashtag yaz.' };
+      const b = await readBody(req, 40000), op = String(b.op || ''), text = String(b.text || '').trim().slice(0, 4000), tone = TONES[b.tone] || '';
+      const OPS = { duzelt: 'Metindeki yazım, noktalama ve dil bilgisi hatalarını Türk Dil Kurumu kurallarına göre düzelt; anlamı ve üslubu değiştirme.', kisalt: 'Metni anlamını koruyarak yaklaşık yarı uzunluğa kısalt.', resmi: 'Metni bir üniversitenin resmî kurumsal diline uygun, saygılı ve akıcı biçimde yeniden yaz.', carpici: 'Metni sosyal medya için daha çarpıcı, enerjik ve akılda kalıcı yeniden yaz; abartma, emoji kullanma.', baslik: 'Bu metin için 3 farklı kısa ve çarpıcı Türkçe afiş başlığı öner (en çok 7 kelime). Her birini ayrı satıra yaz, açıklama ekleme.', slogan: 'Bu metin için 3 farklı kısa Türkçe slogan öner. Her birini ayrı satıra yaz, açıklama ekleme.', ingilizce: 'Metni doğal ve akıcı İngilizceye çevir.', aciklama: 'Bu afiş/duyuru için Instagram ve LinkedIn paylaşımına uygun, 2-3 cümlelik Türkçe açıklama metni ve sonunda 3-5 uygun hashtag yaz.',
+        davet: 'Bu bilgilerden resmî bir davetiye metni yaz: hitap, davet cümlesi, tarih-saat-yer satırı ve kapanış. En çok 70 kelime.', basin: 'Bu bilgilerden kısa bir basın bülteni / haber metni yaz: başlık satırı, 2 paragraf, üçüncü tekil anlatım, kurumsal dil. En çok 140 kelime.', tebrik: 'Bu özel gün/olay için Mardin Artuklu Üniversitesi adına 2-3 cümlelik saygın bir tebrik veya anma mesajı yaz.', altmetin: 'Bu afiş/görsel için ekran okuyucular için 1-2 cümlelik Türkçe alternatif metin (alt metin) yaz.', hashtag: 'Bu metin için 8 adet uygun Türkçe ve İngilizce hashtag öner; tek satırda boşlukla ayır.' };
       if (!OPS[op]) throw fail(400, 'Geçersiz işlem'); if (!text) throw fail(400, 'Metin boş'); await aiGate('t');
       const multi = op === 'baslik' || op === 'slogan';
-      const out = await chat('Sen Mardin Artuklu Üniversitesi kurumsal iletişim biriminin Türkçe metin editörüsün. ' + (multi ? 'Bu metin için 3 farklı öneri üret. ' : '') + OPS[op] + ' Yalnızca sonucu yaz; giriş cümlesi, tırnak veya açıklama ekleme.', text, 800);
-      await aiCount('t');
-      const list = multi ? out.split('\n').map(x => x.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').replace(/^["“”'«»]+|["“”'«»]+$/g, '').replace(/\*\*/g, '').trim()).filter(Boolean).slice(0, 3) : [out.replace(/^["“”«»]+|["“”«»]+$/g, '').trim()];
+      const out = await chat('Sen Mardin Artuklu Üniversitesi kurumsal iletişim biriminin deneyimli Türkçe metin editörüsün. ' + (multi ? 'Bu metin için 3 farklı öneri üret. ' : '') + OPS[op] + (tone ? ' Üslup: ' + tone + '.' : '') + ' Yalnızca sonucu yaz; giriş cümlesi, tırnak veya açıklama ekleme. Uydurma tarih, isim veya rakam ekleme.', text, 900, multi ? 0.8 : 0.4);
+      await aiCount('t', 'text');
+      const list = multi ? out.split('\n').map(x => x.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').replace(/^["“”'«»]+|["“”'«»]+$/g, '').replace(/\*\*/g, '').trim()).filter(Boolean).slice(0, 3) : [out.replace(/^["“”«»]+|["“”«»]+$/g, '').replace(/\*\*/g, '').trim()];
       return json(200, { list });
     }
     if (m === 'POST' && p === '/api/ai/image') {
-      await aiGate('i'); const b = await readBody(req, 20000), pr = String(b.prompt || '').trim().slice(0, 600); if (!pr) throw fail(400, 'Görsel tarifi boş');
-      const STY = { foto: 'professional photograph, natural light, high detail', ilustrasyon: 'flat vector illustration, clean shapes, modern', suluboya: 'soft watercolor painting', minimal: 'minimalist abstract background, soft gradients, lots of empty space', geleneksel: 'traditional Anatolian and Mardin stone architecture motifs, ornamental' };
-      let en = pr; try { if (/[çğıöşüÇĞİÖŞÜ]|\b(ve|bir|ile)\b/.test(pr)) en = (await m2m(pr, 'tr', 'en')) || pr; } catch (e) { if (e.code === 503) throw e; }
-      const full = en + ', ' + (STY[b.style] || STY.foto) + ', no text, no letters, no watermark';
-      const r = await aiRun(AI_MODELS.image, { prompt: full.slice(0, 2000), steps: 6 });
-      await aiCount('i');
-      const img = r && (r.image || (typeof r === 'string' ? r : '')); if (!img) throw fail(502, 'Görsel üretilemedi');
-      const mime = img.startsWith('/9j/') ? 'image/jpeg' : 'image/png';
-      return json(200, { src: 'data:' + mime + ';base64,' + img, prompt: en });
+      const b = await readBody(req, 6 * 1048576), pr = String(b.prompt || '').trim().slice(0, 800); if (!pr) throw fail(400, 'Görsel tarifi boş');
+      const key = IMG[b.model] && (AIC.models.includes(b.model) || isAdm) ? b.model : AIC.imageModel, M = IMG[key], kind = M.text ? 'it' : 'i';
+      await aiGate('i'); if (kind === 'it') await aiGate('it');
+      const [W, Hh] = ASPECT[b.aspect] || ASPECT['1:1'], sty = STYLES[b.style] || STYLES.foto;
+      const refs = (Array.isArray(b.refs) ? b.refs : []).slice(0, M.refs || 0).map(x => /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(x || ''))).filter(Boolean);
+      const wantText = M.text && String(b.text || '').trim() ? String(b.text).replace(/["<>]/g, '').trim().slice(0, 60) : '';
+      let pal = ''; if (AIC.brand && b.brand !== false) { try { const o = await org(); pal = o.palette.slice(0, 3).map(x => x.n ? x.n + ' ' + x.c : x.c).join(', '); } catch (e) { } }
+      // istem: Türkçe → İngilizce; "akıllı istem" açıksa sanat yönetmeni gibi zenginleştirilir
+      let en = pr, smart = AIC.smart && b.smart !== false;
+      if (smart) {
+        try {
+          en = (await chat('You are a senior art director for a university communications office. Rewrite the user request (any language) into ONE vivid English prompt for a text-to-image model (FLUX). Describe subject, composition, camera/lens or medium, lighting, color palette, mood and quality cues in under 70 words. ' + (refs.length ? 'The user supplied reference image(s) indexed from 0; refer to them as "image 0", "image 1" and keep their subject/identity unless asked otherwise. ' : '') + (b.layout === 'bg' ? 'It will be a poster BACKGROUND: keep large calm negative space for headline text, no central clutter. ' : '') + (wantText ? 'The image must contain the exact text "' + wantText + '" rendered as clean, correctly spelled typography. ' : 'Absolutely no text, letters, logos or watermarks. ') + 'Output only the prompt.', pr, 220, 0.6)).replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 1200) || pr;
+          await bump('aist:' + day + ':s', 1, 35 * 864e5);
+        } catch (e) { if (e.code === 503) throw e; smart = false; }
+      }
+      if (!smart) { try { if (/[çğıöşüÇĞİÖŞÜ]|\b(ve|bir|ile|için)\b/i.test(pr)) en = (await m2m(pr, 'tr', 'en')) || pr; } catch (e) { if (e.code === 503) throw e; } }
+      const full = [en, sty[1], pal ? 'color palette: ' + pal : '', b.layout === 'bg' ? 'generous empty space for headline' : '', wantText ? 'the text "' + wantText + '" in clean bold typography' : 'no text, no letters, no watermark'].filter(Boolean).join(', ').slice(0, 2000);
+      const run1 = async (MM, withRefs) => {
+        if (MM.mp) {
+          const f = new FormData(); f.append('prompt', full); f.append('width', String(W)); f.append('height', String(Hh)); if (MM.steps) f.append('steps', String(MM.steps));
+          if (withRefs) refs.forEach((x, i) => { const bin = Uint8Array.from(atob(x[2]), c => c.charCodeAt(0)); f.append('input_image_' + i, new Blob([bin], { type: 'image/' + x[1] }), 'ref' + i + '.' + (x[1] === 'jpeg' ? 'jpg' : x[1])); });
+          const rq = new Response(f); return aiRun(MM.model, { multipart: { body: rq.body, contentType: rq.headers.get('content-type') } });
+        }
+        if (MM.text) return aiRun(MM.model, { prompt: full, width: W, height: Hh, num_steps: MM.steps, guidance: 4.5 });
+        return aiRun(MM.model, { prompt: full, steps: MM.steps });
+      };
+      let r, used = key;
+      try { r = await run1(M, true); }
+      catch (e) { if (e.code === 503 || key === 'ekonomik') throw e; console.error('görsel modeli hata verdi, ekonomik modele geçiliyor', e.message); r = await run1(IMG.ekonomik, false); used = 'ekonomik'; }
+      let img = r && (typeof r.image === 'string' ? r.image : typeof r === 'string' ? r : '');
+      if (!img && r) { try { const buf = r instanceof ReadableStream ? await new Response(r).arrayBuffer() : r.image instanceof ReadableStream ? await new Response(r.image).arrayBuffer() : r instanceof ArrayBuffer || ArrayBuffer.isView(r) ? r : null; if (buf) { const u8 = new Uint8Array(buf.buffer || buf); let bs = ''; for (let i = 0; i < u8.length; i += 0x8000) bs += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); img = btoa(bs); } } catch (e) { } }
+      if (!img) throw fail(502, 'Görsel üretilemedi');
+      const tiles = Math.ceil(W / 512) * Math.ceil(Hh / 512);
+      await aiCount('i', used, IMG[used].n * tiles / 4); if (IMG[used].text) await bump(aiKey('it', u.id), 1, 3 * 864e5);
+      const mime = img.startsWith('/9j/') ? 'image/jpeg' : img.startsWith('UklG') ? 'image/webp' : 'image/png';
+      return json(200, { src: 'data:' + mime + ';base64,' + img, prompt: full, model: used, label: IMG[used].label, w: W, h: Hh, fallback: used !== key });
+    }
+    /* Tasarım değerlendirme: tuvalin görüntüsünü görme yetenekli modele gösterir; profesyonel grafik tasarım geri bildirimi */
+    if (m === 'POST' && p === '/api/ai/critique') {
+      if (!AIC.critique && !isAdm) throw fail(403, 'Tasarım değerlendirme yönetici tarafından kapatıldı');
+      await aiGate('t'); const b = await readBody(req, 4 * 1048576), mt = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.exec(String(b.image || '')); if (!mt) throw fail(400, 'Tasarım görüntüsü gelmedi');
+      const purpose = String(b.purpose || '').replace(/[<>]/g, '').slice(0, 200), texts = String(b.texts || '').replace(/[<>]/g, '').slice(0, 1500);
+      const sys = 'Sen ödüllü bir kıdemli grafik tasarımcı ve sanat yönetmenisin; Mardin Artuklu Üniversitesi kurumsal iletişim birimine danışmanlık yapıyorsun. Görseldeki tasarımı profesyonel ölçütlerle (görsel hiyerarşi, tipografi, okunabilirlik, renk ve kontrast, hizalama ve ızgara, boşluk kullanımı, kurumsal tutarlılık, hedef mecraya uygunluk) değerlendir. Somut ve uygulanabilir ol; genel laf etme. YALNIZCA şu JSON nesnesini döndür: {"puan":0-100,"ozet":"tek cümle","guclu":["…"],"sorunlar":[{"alan":"hiyerarşi|tipografi|renk|hizalama|boşluk|içerik|marka","sorun":"…","oneri":"…","oncelik":"yüksek|orta|düşük"}],"renk":"renk önerisi tek cümle","baslik":"daha iyi bir başlık önerisi ya da boş"}. En çok 3 güçlü yön, en çok 5 sorun. Türkçe yaz.';
+      const usr = [{ type: 'text', text: 'Tasarım: ' + (b.w || '?') + '×' + (b.h || '?') + ' piksel' + (purpose ? ', amaç: ' + purpose : '') + (texts ? '. Tasarımdaki metinler: ' + texts : '') + '. Değerlendir.' }, { type: 'image_url', image_url: { url: String(b.image) } }];
+      const inp = { messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }], max_tokens: 900, temperature: 0.3 };
+      let out = '';
+      try { out = aiText(await aiRun(AI_MODELS.vision, { ...inp, chat_template_kwargs: { enable_thinking: false } })); } catch (e) { if (e.code === 503) throw e; }
+      if (!jsonOf(out)) { try { out = aiText(await aiRun(AI_MODELS.vision2, inp)); } catch (e) { if (e.code === 503) throw e; } }
+      const j = jsonOf(out); if (!j) throw fail(502, 'Değerlendirme alınamadı, tekrar deneyin');
+      await aiCount('t', 'critique', 60);
+      const cl = (v, n) => String(v == null ? '' : v).replace(/[<>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n), arr = (a, n) => (Array.isArray(a) ? a : []).slice(0, n);
+      return json(200, { puan: Math.max(0, Math.min(100, Math.round(+j.puan) || 0)), ozet: cl(j.ozet, 300), guclu: arr(j.guclu, 3).map(x => cl(x, 200)).filter(Boolean), sorunlar: arr(j.sorunlar, 5).map(x => ({ alan: cl(x && x.alan, 30), sorun: cl(x && x.sorun, 260), oneri: cl(x && x.oneri, 260), oncelik: ['yüksek', 'orta', 'düşük'].includes(x && x.oncelik) ? x.oncelik : 'orta' })).filter(x => x.sorun), renk: cl(j.renk, 260), baslik: cl(j.baslik, 120) });
     }
     const TR_AI = !TR_URL && AIOK && AIC.on && AIC.translate;
     if (m === 'GET' && p === '/api/translate') return json(200, { enabled: !!TR_URL || TR_AI, engine: TR_URL ? 'libretranslate' : TR_AI ? 'workers-ai' : null });
     if (m === 'POST' && p === '/api/translate') {
       if (!TR_URL && !TR_AI) throw fail(404, 'Sunucuda çeviri hizmeti tanımlı değil');
+      if (u.role !== 'admin' && !ST.features.translate) throw fail(403, 'Çok dilli çeviri yönetici tarafından kapatıldı');
       const b = await readBody(req, 2e5), L = /^[a-z]{2,3}$/;
       const qs = Array.isArray(b.q) ? b.q.map(x => String(x || '').slice(0, 2000)).slice(0, 80) : [];
       if (!qs.length || !L.test(b.source || '') || !L.test(b.target || '')) throw fail(400, 'Geçersiz çeviri isteği');
@@ -307,16 +367,27 @@ function App(req, env, ctx, url) {
     if (p === '/api/admin/ai' && (m === 'GET' || m === 'PUT')) {
       adm();
       if (m === 'GET') {
-        const rows = await all("SELECT k,n FROM counters WHERE k LIKE ?", 'ai:%:' + day), uids = new Set(); let tt = 0, ti = 0;
-        rows.forEach(r => { const x = r.k.split(':'); uids.add(x[2]); if (x[1] === 'i') ti += r.n; else tt += r.n; });
-        return json(200, { ...AIC, connected: AIOK, today: { text: tt, image: ti }, users: uids.size, models: AI_MODELS });
+        const rows = await all("SELECT k,n FROM counters WHERE k LIKE ?", 'ai:%:' + day), per = {}; let tt = 0, ti = 0;
+        rows.forEach(r => { const x = r.k.split(':'); if (x.length < 4) return; const o = per[x[2]] || (per[x[2]] = { t: 0, i: 0, it: 0 }); o[x[1]] = (o[x[1]] || 0) + r.n; if (x[1] === 'i') ti += r.n; else if (x[1] === 't') tt += r.n; });
+        const ids = Object.keys(per), names = {}; for (let k = 0; k < ids.length; k += 90) (await all('SELECT id,name,email FROM users WHERE id IN (' + ids.slice(k, k + 90).map(() => '?').join(',') + ')', ...ids.slice(k, k + 90))).forEach(x => { names[x.id] = x; });
+        const top = ids.map(id => ({ id, name: (names[id] || {}).name || '?', email: (names[id] || {}).email || '', ...per[id], limit: AIC.users[id] || null })).sort((a2, b3) => (b3.t + b3.i * 5) - (a2.t + a2.i * 5)).slice(0, 50);
+        const hist = await all("SELECT k,n FROM counters WHERE k LIKE 'aist:%' OR k LIKE 'aism:%' OR k LIKE 'aine:%'"), days = {}, models = {};
+        hist.forEach(r => { const x = r.k.split(':'); const d = days[x[1]] || (days[x[1]] = { t: 0, i: 0, it: 0, n: 0 }); if (x[0] === 'aist') d[x[2]] = (d[x[2]] || 0) + r.n; else if (x[0] === 'aine') d.n += r.n; else models[x[2]] = (models[x[2]] || 0) + r.n; });
+        const ov = Object.entries(AIC.users).filter(([, v]) => v.ban || v.t !== null || v.i !== null).map(([id, v]) => ({ id, ...v }));
+        const ovn = ov.map(x => x.id).filter(id => !names[id]); for (let k = 0; k < ovn.length; k += 90) (await all('SELECT id,name,email FROM users WHERE id IN (' + ovn.slice(k, k + 90).map(() => '?').join(',') + ')', ...ovn.slice(k, k + 90))).forEach(x => { names[x.id] = x; });
+        return json(200, { ...AIC, allowed: AIC.models, users: ids.length, connected: AIOK, today: { text: tt, image: ti, neurons: (days[day] || {}).n || 0 }, active: ids.length, top, days, modelUse: models, overrides: ov.map(x => ({ ...x, name: (names[x.id] || {}).name || '?', email: (names[x.id] || {}).email || '' })),
+          models: AI_MODELS, catalog: Object.entries(IMG).map(([k, v]) => ({ k, label: v.label, model: v.model, n: v.n, refs: v.refs || 0, text: !!v.text })), styles: Object.keys(STYLES).length, freeNeurons: 10000 });
       }
-      const b = await readBody(req, 20000), nx = { ...AIC };
-      ['on', 'image', 'translate'].forEach(k => { if (b[k] !== undefined) nx[k] = !!b[k]; });
-      ['textDay', 'imageDay'].forEach(k => { if (b[k] !== undefined) { const v = Math.round(+b[k]); if (Number.isFinite(v) && v >= 0) nx[k] = Math.min(v, k === 'textDay' ? 1000 : 200); } });
+      const b = await readBody(req, 200000), nx = { ...AIC };
+      ['on', 'image', 'translate', 'critique', 'smart', 'brand'].forEach(k => { if (b[k] !== undefined) nx[k] = !!b[k]; });
+      ['textDay', 'imageDay', 'typoDay'].forEach(k => { if (b[k] !== undefined) { const v = Math.round(+b[k]); if (Number.isFinite(v) && v >= 0) nx[k] = Math.min(v, k === 'textDay' ? 1000 : 200); } });
+      if (b.imageModel !== undefined && IMG[b.imageModel]) nx.imageModel = b.imageModel;
+      if (Array.isArray(b.models)) { const ms = b.models.filter(k => IMG[k]); if (ms.length) nx.models = ms; }
+      if (!nx.models.includes(nx.imageModel)) nx.models = [nx.imageModel, ...nx.models];
+      if (b.user && /^[a-f0-9]{24}$/.test(b.user.id || '')) { const x = b.user; if (x.clear) delete nx.users[x.id]; else nx.users[x.id] = { ban: !!x.ban, t: x.t === '' || x.t === null || x.t === undefined ? null : Math.max(0, Math.round(+x.t) || 0), i: x.i === '' || x.i === null || x.i === undefined ? null : Math.max(0, Math.round(+x.i) || 0) }; }
       await run("INSERT OR REPLACE INTO config(k,v) VALUES('ai',?)", JSON.stringify(nx));
-      await audit(u.email, 'yapay zekâ ayarlarını değiştirdi', (nx.on ? 'açık' : 'kapalı') + ', görsel ' + (nx.image ? 'açık' : 'kapalı') + ', metin ' + nx.textDay + '/gün, görsel ' + nx.imageDay + '/gün');
-      return json(200, { ok: true, ai: nx });
+      await audit(u.email, 'yapay zekâ ayarlarını değiştirdi', b.user ? 'üye sınırı: ' + b.user.id : '', (nx.on ? 'açık' : 'kapalı') + ', görsel ' + (nx.image ? 'açık' : 'kapalı') + ', model ' + nx.imageModel + ', metin ' + nx.textDay + '/gün, görsel ' + nx.imageDay + '/gün');
+      return json(200, { ok: true, ai: { ...nx, users: undefined } });
     }
     // --- Kurumsal şablonlar: yönetici yayınlar, tüm üyeler görür ve kopyasını açar ---
     if (m === 'GET' && p === '/api/ktpl') return json(200, await all('SELECT id,name,cat,thumb,w,h,ts,sort FROM ktpl ORDER BY sort DESC, ts DESC'));
@@ -347,6 +418,7 @@ function App(req, env, ctx, url) {
       if (m === 'GET') { const x = await one('SELECT 1 AS x FROM items WHERE user_id=? AND kind=? AND id=?', u.id, kind, id); const o = x && await R2.get(itemKey(u.id, kind, id)); if (!o) throw fail(404, 'Bulunamadı'); return raw(cleanJson(await o.text())); }
       if (m !== 'GET' && ST.maintenance && u.role !== 'admin') throw DOWN(ST);
       if (m === 'PUT') {
+        if (u.role !== 'admin' && ((kind === 'u' && !ST.features.upload) || (kind === 't' && !ST.features.tplsave))) throw fail(403, (kind === 'u' ? 'Görsel yükleme' : 'Kişisel şablon kaydetme') + ' yönetici tarafından kapatıldı');
         const b = cleanTree(await readBody(req, 40 * 1048576)), s = JSON.stringify(b), size = enc.encode(s).length, old = await one('SELECT size AS n FROM items WHERE user_id=? AND kind=? AND id=?', u.id, kind, id), lim = (u.quota_mb || ST.quotaMB) * 1048576;
         if ((await usage(u.id)) - (old ? old.n : 0) + size > lim) throw fail(413, 'Depolama kotanız doldu');
         await R2.put(itemKey(u.id, kind, id), s, { httpMetadata: { contentType: 'application/json' } });
@@ -412,8 +484,9 @@ function App(req, env, ctx, url) {
       }
       if (m === 'PUT' && p === '/api/admin/settings') {
         const b = await readBody(req, 20000), nx = { signup: b.signup === undefined ? ST.signup : !!b.signup, quotaMB: b.quotaMB === undefined ? ST.quotaMB : Math.max(1, Math.min(100000, +b.quotaMB || ST.quotaMB)), announce: b.announce === undefined ? ST.announce : String(b.announce).slice(0, 500),
-          annLevel: ['info', 'warn', 'ok'].includes(b.annLevel) ? b.annLevel : ST.annLevel, domains: b.domains === undefined ? ST.domains : cleanDomains(b.domains), maintenance: b.maintenance === undefined ? ST.maintenance : !!b.maintenance, mmsg: b.mmsg === undefined ? ST.mmsg : String(b.mmsg).slice(0, 300) };
-        const ch = Object.keys(nx).filter(k => JSON.stringify(nx[k]) !== JSON.stringify(ST[k])), AD = { signup: 'üyelik ' + (nx.signup ? 'açık' : 'kapalı'), quotaMB: 'kota ' + nx.quotaMB + ' MB', announce: 'duyuru', annLevel: 'duyuru türü', domains: 'izinli alanlar: ' + (nx.domains.join(', ') || 'hepsi'), maintenance: 'bakım modu ' + (nx.maintenance ? 'açık' : 'kapalı'), mmsg: 'bakım mesajı' };
+          annLevel: ['info', 'warn', 'ok'].includes(b.annLevel) ? b.annLevel : ST.annLevel, domains: b.domains === undefined ? ST.domains : cleanDomains(b.domains), maintenance: b.maintenance === undefined ? ST.maintenance : !!b.maintenance, mmsg: b.mmsg === undefined ? ST.mmsg : String(b.mmsg).slice(0, 300), features: b.features === undefined ? ST.features : cleanFeat({ ...ST.features, ...b.features }) };
+        const ch = Object.keys(nx).filter(k => JSON.stringify(nx[k]) !== JSON.stringify(ST[k])), AD = { signup: 'üyelik ' + (nx.signup ? 'açık' : 'kapalı'), quotaMB: 'kota ' + nx.quotaMB + ' MB', announce: 'duyuru', annLevel: 'duyuru türü', domains: 'izinli alanlar: ' + (nx.domains.join(', ') || 'hepsi'), maintenance: 'bakım modu ' + (nx.maintenance ? 'açık' : 'kapalı'), mmsg: 'bakım mesajı', features: 'özellikler: ' + FEAT.filter(k => !nx.features[k]).map(k => FEAT_TR[k] + ' kapalı').join(', ') };
+        if (ch.includes('features') && !FEAT.some(k => !nx.features[k])) AD.features = 'tüm özellikler açık';
         await run("INSERT OR REPLACE INTO config(k,v) VALUES('settings',?)", JSON.stringify(nx)); if (ch.length) await audit(u.email, 'sistem ayarlarını değiştirdi', ch.map(k => AD[k]).join('; ')); return json(200, { ok: true, settings: nx });
       }
       if (m === 'GET' && p === '/api/admin/audit') {
@@ -470,6 +543,23 @@ function App(req, env, ctx, url) {
         if (del.length) ctx.waitUntil(Promise.all(del.map(id => delPrefix('items/' + id + '/'))));
         await audit(u.email, 'toplu işlem: ' + ({ disable: 'pasifleştir', enable: 'aktifleştir', logout: 'oturumları kapat', delete: 'sil', quota: 'kota', role: 'rol' })[act], done + ' üye', act === 'quota' || act === 'role' ? String(b.value) : ''); return json(200, { done, skipped });
       }
+      if ((r = p.match(/^\/api\/admin\/users\/([a-f0-9]{24})\/items\/([ptu])\/([\w.~:@+-]{1,200})\/transfer$/)) && m === 'POST') {   // tasarımı başka üyeye devret
+        const b = await readBody(req, 20000), to = String(b.to || ''); if (!/^[a-f0-9]{24}$/.test(to) || to === r[1]) throw fail(400, 'Geçersiz hedef üye');
+        const [fromU, toU, it] = [await one('SELECT email FROM users WHERE id=?', r[1]), await one('SELECT email FROM users WHERE id=?', to), await one('SELECT * FROM items WHERE user_id=? AND kind=? AND id=?', r[1], r[2], r[3])];
+        if (!fromU || !toU) throw fail(404, 'Kullanıcı yok'); if (!it) throw fail(404, 'Kayıt bulunamadı');
+        const o = await R2.get(itemKey(r[1], r[2], r[3])); if (!o) throw fail(404, 'Kayıt gövdesi bulunamadı');
+        let body = cleanJson(await o.text()), nid = r[3]; if (await one('SELECT 1 AS x FROM items WHERE user_id=? AND kind=? AND id=?', to, r[2], nid)) nid = r[3] + '_' + rid(4);
+        try { const j = JSON.parse(body); j.id = nid; j.owner = to; body = JSON.stringify(j); } catch (e) { }
+        await R2.put(itemKey(to, r[2], nid), body, { httpMetadata: { contentType: 'application/json' } });
+        await DB.batch([DB.prepare('INSERT OR REPLACE INTO items(user_id,kind,id,name,updated,size) VALUES(?,?,?,?,?,?)').bind(to, r[2], nid, it.name, now(), it.size), ...(b.copy ? [] : [DB.prepare('DELETE FROM items WHERE user_id=? AND kind=? AND id=?').bind(r[1], r[2], r[3])])]);
+        if (!b.copy) await R2.delete(itemKey(r[1], r[2], r[3]));
+        await audit(u.email, b.copy ? 'tasarımın kopyasını verdi' : 'tasarımı devretti', fromU.email + ' → ' + toU.email, it.name); return json(200, { ok: true, id: nid });
+      }
+      if (m === 'POST' && p === '/api/admin/ai/test') {   // yönetici: modeli dener (bağlantı/kota kontrolü)
+        if (!env.AI) throw fail(503, 'Workers AI bağlı değil'); const b = await readBody(req, 20000), t0 = Date.now();
+        try { const rr = await env.AI.run(aiModels(env).text, { messages: [{ role: 'user', content: 'Sadece "tamam" yaz.' }], max_tokens: 10, chat_template_kwargs: { enable_thinking: false } }); return json(200, { ok: true, ms: Date.now() - t0, model: aiModels(env).text, reply: String((rr && (rr.response || (rr.choices && rr.choices[0] && rr.choices[0].message && rr.choices[0].message.content))) || '').slice(0, 60) }); }
+        catch (e) { return json(200, { ok: false, ms: Date.now() - t0, error: String(e.message || e).slice(0, 200) }); }
+      }
       if (m === 'GET' && p === '/api/admin/backup') { await audit(u.email, 'yedek indirdi'); return backup(); }
       if (m === 'GET' && p === '/api/admin/users') return json(200, await all("SELECT id,email,name,role,disabled,created,seen,quota_mb,(SELECT COUNT(*) FROM items i WHERE i.user_id=users.id AND i.kind='p') AS projects,(SELECT COALESCE(SUM(size),0) FROM items i WHERE i.user_id=users.id) AS bytes FROM users ORDER BY created DESC"));
       if (m === 'POST' && p === '/api/admin/users') {
@@ -505,6 +595,13 @@ function App(req, env, ctx, url) {
         if (!r[2]) { if (m === 'GET') return json(200, await all('SELECT kind,id,name,updated FROM items WHERE user_id=?', r[1])); }
         else if (m === 'GET') { const x = await one('SELECT 1 AS x FROM items WHERE user_id=? AND kind=? AND id=?', r[1], r[2], r[3]); const o = x && await R2.get(itemKey(r[1], r[2], r[3])); if (!o) throw fail(404, 'Bulunamadı'); return raw(cleanJson(await o.text())); }
         else if (m === 'DELETE') { await run('DELETE FROM items WHERE user_id=? AND kind=? AND id=?', r[1], r[2], r[3]); await R2.delete(itemKey(r[1], r[2], r[3])); await audit(u.email, 'üye kaydını sildi', r[1], r[2] + '/' + r[3]); return json(200, { ok: true }); }
+        else if (m === 'PUT') {   // yönetici, üyenin tasarımını düzenleyip sahibinin hesabına kaydeder (kota uygulanmaz)
+          const t = await one('SELECT email FROM users WHERE id=?', r[1]); if (!t) throw fail(404, 'Kullanıcı yok');
+          const b = cleanTree(await readBody(req, 40 * 1048576)), s2 = JSON.stringify(b), size = enc.encode(s2).length;
+          await R2.put(itemKey(r[1], r[2], r[3]), s2, { httpMetadata: { contentType: 'application/json' } });
+          await run('INSERT OR REPLACE INTO items(user_id,kind,id,name,updated,size) VALUES(?,?,?,?,?,?)', r[1], r[2], r[3], String(b.name || '').slice(0, 200), +b.updated || +b.t || now(), size);
+          await audit(u.email, 'üyenin tasarımını düzenledi', t.email, r[2] + '/' + r[3] + ' · ' + String(b.name || '').slice(0, 80)); return json(200, { ok: true });
+        }
       }
     }
     throw fail(404, 'Bulunamadı');
@@ -540,10 +637,39 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.4.0-mau';
+const APP_VERSION = '1.5.0-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
-const AI_DEF = { text: '@cf/google/gemma-4-26b-a4b-it', text2: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', image: '@cf/black-forest-labs/flux-1-schnell', translate: '@cf/meta/m2m100-1.2b' };
-const aiModels = env => ({ text: env.AI_TEXT_MODEL || AI_DEF.text, text2: env.AI_TEXT_MODEL2 || AI_DEF.text2, image: env.AI_IMAGE_MODEL || AI_DEF.image, translate: env.AI_TRANSLATE_MODEL || AI_DEF.translate });
+/* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
+   ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
+const FEAT = ['ai', 'translate', 'pdf', 'video', 'bulk', 'pptx', 'upload', 'tplsave', 'present', 'team', 'stock'];
+const FEAT_TR = { ai: 'yapay zekâ', translate: 'çok dilli çeviri', pdf: 'PDF araçları', video: 'video/animasyon', bulk: 'toplu üretim', pptx: 'PowerPoint içe aktarma', upload: 'görsel yükleme', tplsave: 'kişisel şablon kaydetme', present: 'sunum modu', team: 'ekip çalışması', stock: 'stok görseller' };
+const cleanFeat = o => { const r = {}; FEAT.forEach(k => { r[k] = !(o && typeof o === 'object' && o[k] === false); }); return r; };
+/* Görsel modelleri (Cloudflare Workers AI). n: 1 MP görsel için yaklaşık Neuron (ücretsiz plan günde 10 000).
+   mp: çok parçalı form (FLUX.2 ailesi; referans görsel destekler). */
+const IMG = {
+  pro: { model: '@cf/black-forest-labs/flux-2-dev', label: 'FLUX.2 [dev] — profesyonel kalite', mp: true, steps: 24, refs: 4, n: 150 },
+  hizli: { model: '@cf/black-forest-labs/flux-2-klein-4b', label: 'FLUX.2 [klein] — hızlı', mp: true, refs: 4, n: 520 },
+  ekonomik: { model: '@cf/black-forest-labs/flux-1-schnell', label: 'FLUX.1 [schnell] — en ekonomik', steps: 8, n: 20 },
+  tipografi: { model: '@cf/leonardo/lucid-origin', label: 'Leonardo Lucid Origin — yazılı tasarım', steps: 20, n: 2900, text: true }
+};
+const ASPECT = { '1:1': [1024, 1024], '4:5': [896, 1120], '9:16': [768, 1344], '16:9': [1344, 768], '3:4': [864, 1152], '4:3': [1152, 864] };
+const STYLES = {
+  foto: ['Fotoğraf', 'professional editorial photograph, natural light, shallow depth of field, high detail'],
+  kurumsal: ['Kurumsal afiş zemini', 'premium corporate poster background, elegant abstract shapes, subtle depth, refined lighting'],
+  minimal: ['Sade gradyan', 'minimalist abstract background, smooth soft gradients, lots of empty space, subtle grain'],
+  ilustrasyon: ['Düz illüstrasyon', 'flat vector illustration, clean geometric shapes, modern editorial style, crisp edges'],
+  izometrik: ['İzometrik 3B', 'isometric 3D illustration, soft clay render, studio lighting, pastel shading'],
+  uc_boyut: ['3B nesne', 'high-end 3D render, glossy materials, soft global illumination, product shot'],
+  suluboya: ['Suluboya', 'soft watercolor painting, delicate paper texture, gentle washes'],
+  geleneksel: ['Mardin taş mimarisi', 'traditional Mardin limestone architecture, Artuqid stone carving motifs, warm golden hour light'],
+  desen: ['Geometrik İslami desen', 'intricate Islamic geometric pattern, Seljuk star motif, ornamental, symmetrical, refined'],
+  neon: ['Neon teknoloji', 'futuristic neon technology aesthetic, dark background, glowing lines, cyber grid'],
+  kagit: ['Kâğıt kesik', 'layered paper cut art, soft shadows, handcrafted depth'],
+  retro: ['Retro baskı', 'retro risograph print style, halftone texture, limited ink palette']
+};
+const TONES = { resmi: 'resmî ve saygılı', samimi: 'sıcak ve samimi', enerjik: 'enerjik ve heyecan verici', akademik: 'akademik ve bilgilendirici', kisa: 'çok kısa ve net' };
+const AI_DEF = { text: '@cf/google/gemma-4-26b-a4b-it', text2: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', vision: '@cf/google/gemma-4-26b-a4b-it', vision2: '@cf/meta/llama-4-scout-17b-16e-instruct', image: '@cf/black-forest-labs/flux-2-dev', translate: '@cf/meta/m2m100-1.2b' };
+const aiModels = env => ({ text: env.AI_TEXT_MODEL || AI_DEF.text, text2: env.AI_TEXT_MODEL2 || AI_DEF.text2, vision: env.AI_VISION_MODEL || AI_DEF.vision, vision2: env.AI_VISION_MODEL2 || AI_DEF.vision2, image: env.AI_IMAGE_MODEL || AI_DEF.image, translate: env.AI_TRANSLATE_MODEL || AI_DEF.translate });
 const cleanDomains = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[\s,;]+/)).map(d => String(d).trim().toLowerCase().replace(/^@/, '')).filter(d => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))].slice(0, 20);
 const HEX = /^#[0-9a-f]{6}$/i, FONT_OK = /^[A-Za-z0-9 ]{2,40}$/;
 const ORG0 = {

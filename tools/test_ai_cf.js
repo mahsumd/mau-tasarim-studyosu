@@ -26,7 +26,7 @@ async function server(port, fake) {
     r = await call('POST', '/api/ai/text', { op: 'baslik', text: 'Seminer' }, ckU); j = await r.json(); ok('3 başlık önerisi, numara ve tırnaklar temizlenir', j.list.join('|') === 'Birinci Başlık|İkinci Başlık|Üçüncü Başlık', JSON.stringify(j));
     r = await call('POST', '/api/ai/text', { op: 'sil', text: 'x' }, ckU); ok('geçersiz işlem reddedilir', r.status === 400, r.status);
     r = await call('POST', '/api/ai/image', { prompt: 'Mardin taş evleri gün batımında', style: 'foto' }, ckU); j = await r.json();
-    ok('görsel üretimi; Türkçe istem İngilizceye çevrilir', r.status === 200 && j.src.startsWith('data:image/png;base64,') && j.prompt.startsWith('[en]'), JSON.stringify(j).slice(0, 200));
+    ok('görsel üretimi; Türkçe istem İngilizce profesyonel isteme dönüşür', r.status === 200 && j.src.startsWith('data:image/png;base64,') && (j.prompt.startsWith('[en]') || /cinematic/.test(j.prompt)) && j.model === 'pro', JSON.stringify(j).slice(0, 200));
     r = await call('GET', '/api/translate', null, ckU); j = await r.json(); ok('çok dilli afiş çevirisi Workers AI ile açılır', j.enabled && j.engine === 'workers-ai', JSON.stringify(j));
     r = await call('POST', '/api/translate', { q: ['Merhaba', ''], source: 'tr', target: 'en' }, ckU); j = await r.json(); ok('çeviri çalışır', j.t[0] === '[en] Merhaba' && j.t[1] === '', JSON.stringify(j));
     // kota

@@ -80,9 +80,13 @@ const env = { DB: D1, FILES: R2, ASSETS }; for (const [k, v] of Object.entries(p
 /* Test için sahte Workers AI (FAKE_AI=1). Gerçek modeller yalnızca Cloudflare'de çalışır. */
 if (process.env.FAKE_AI) env.AI = { calls: [], async run(model, inp) {
   this.calls.push(model); if (process.env.FAKE_AI === 'quota') throw new Error('3036: Account limited to 10000 neurons per day');
-  if (/flux/.test(model)) return { image: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' };
+  const PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  if (/flux-2|lucid|phoenix/.test(model)) { this.last = inp; if (process.env.FAKE_AI === 'flux2fail' && /flux-2/.test(model)) throw new Error('model hatası'); if (inp.multipart) { const t = await new Response(inp.multipart.body, { headers: { 'content-type': inp.multipart.contentType } }).formData(); this.lastForm = { prompt: t.get('prompt'), width: t.get('width'), height: t.get('height'), refs: [...t.keys()].filter(k => k.startsWith('input_image_')).length }; } return { image: PX }; }
+  if (/flux/.test(model)) { this.last = inp; return { image: PX }; }
   if (/m2m100/.test(model)) return { translated_text: '[' + inp.target_lang + '] ' + inp.text };
-  const sys = inp.messages[0].content, u = inp.messages[1].content;
+  const sys = inp.messages[0].content, u0 = inp.messages[inp.messages.length - 1].content, u = typeof u0 === 'string' ? u0 : u0.map(x => x.text || '').join(' ');
+  if (/grafik tasarımcı/.test(sys)) return { choices: [{ message: { content: '```json\n{"puan":72,"ozet":"Hiyerarşi iyi, alt bilgi sıkışık.","guclu":["Başlık güçlü","Renk uyumu"],"sorunlar":[{"alan":"boşluk","sorun":"Alt kısım sıkışık","oneri":"Kenar boşluğunu 48 px yapın","oncelik":"yüksek"}],"renk":"Bordo + altın vurgu","baslik":""}\n```' } }] };
+  if (/art director/.test(sys)) return { response: 'A cinematic view of Mardin stone houses at golden hour, wide composition' };
   if (/JSON/.test(sys)) return { choices: [{ message: { content: '<think>düşünüyorum</think>İşte: {"title":"Yapay Zekâ ve Eğitim Semineri","sub":"Geleceğin sınıflarını birlikte konuşuyoruz","date":"12 Mayıs 2027","time":"14:00","place":"Kongre Merkezi","speakers":["Prof. Dr. Ali Yılmaz"],"org":"Mardin Artuklu Üniversitesi <b>"}' } }] };
   if (/3 farklı/.test(sys)) return { choices: [{ message: { content: '1. Birinci Başlık\n2. "İkinci Başlık"\n3. Üçüncü Başlık' } }] };
   return { response: 'Düzenlendi: ' + u.slice(0, 40) };
@@ -98,6 +102,7 @@ const server = http.createServer(async (q, s) => {
     const xff = process.env.SHIM_TRUST_XFF === '1' && q.headers['x-forwarded-for'];
     hdr.set('cf-connecting-ip', xff ? String(xff).split(',')[0].trim() : (q.socket.remoteAddress || '').replace(/^::ffff:/, ''));
     const url = proto + '://' + (q.headers.host || 'localhost') + q.url;
+    if (q.url === '/__ai' && env.AI) { s.writeHead(200, { 'content-type': 'application/json' }); return s.end(JSON.stringify({ calls: env.AI.calls.slice(-20), lastForm: env.AI.lastForm || null, last: env.AI.last && !env.AI.last.multipart ? env.AI.last : null })); }
     if (q.url === '/__scheduled') { await worker.scheduled({ cron: 'test', scheduledTime: Date.now() }, env, { waitUntil: p => pend.add(p) }); s.writeHead(200); return s.end('ok'); }
     const req = new Request(url, { method: q.method, headers: hdr, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(ch), duplex: 'half', redirect: 'manual' });
     const ctx = { waitUntil: p => { const x = Promise.resolve(p).catch(e => console.error('waitUntil:', e)).finally(() => pend.delete(x)); pend.add(x); }, passThroughOnException() { } };

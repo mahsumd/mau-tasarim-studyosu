@@ -98,13 +98,14 @@
   }
 
   /* Metni yapay zekâyla geliştir */
-  const OPS = [['duzelt', 'Yazımı düzelt'], ['kisalt', 'Kısalt'], ['resmi', 'Resmî dile çevir'], ['carpici', 'Daha çarpıcı'], ['baslik', '3 başlık öner'], ['slogan', '3 slogan öner'], ['ingilizce', 'İngilizceye çevir'], ['aciklama', 'Paylaşım metni + etiket']];
+  const OPS = [['duzelt', 'Yazımı düzelt'], ['kisalt', 'Kısalt'], ['resmi', 'Resmî dile çevir'], ['carpici', 'Daha çarpıcı'], ['baslik', '3 başlık öner'], ['slogan', '3 slogan öner'], ['ingilizce', 'İngilizceye çevir'], ['aciklama', 'Paylaşım metni + etiket'], ['davet', 'Davetiye metni'], ['basin', 'Basın bülteni'], ['tebrik', 'Tebrik / anma mesajı'], ['altmetin', 'Erişilebilir alt metin'], ['hashtag', 'Hashtag öner']];
+  const TONE = [['', 'Üslup: otomatik'], ['resmi', 'Resmî'], ['samimi', 'Samimi'], ['enerjik', 'Enerjik'], ['akademik', 'Akademik'], ['kisa', 'Çok kısa']];
   function textDialog() {
     if (!needAi()) return;
     const e = sel(), isT = e && e.type === 'text';
     const src = isT ? String(e.text || '').trim() : '';
     const M = modal(head('✨ Metni yapay zekâyla geliştir', isT ? 'Seçili metin üzerinde çalışılır; sonucu “Uygula” ile tuvale yazarsınız.' : 'Tuvalde bir metin seçerseniz sonucu doğrudan uygulayabilirsiniz.') + `
-      <div class="mpl-b"><textarea data-t rows="4">${esc(src)}</textarea><div class="mpl-ops">${OPS.map(([k, n]) => `<button type="button" data-op="${k}">${n}</button>`).join('')}</div><div class="mpl-res" data-r></div>
+      <div class="mpl-b"><textarea data-t rows="4">${esc(src)}</textarea><div class="mpl-row"><select data-tone aria-label="Üslup">${TONE.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div><div class="mpl-ops">${OPS.map(([k, n]) => `<button type="button" data-op="${k}">${n}</button>`).join('')}</div><div class="mpl-res" data-r></div>
       <p class="mpl-hint" data-q></p></div>`, 'w');
     const q = M.$('[data-q]'); const showQ = () => { q.textContent = AI.admin ? 'Yöneticilere günlük sınır uygulanmaz.' : `Bugünkü hakkınız: ${Math.max(0, AI.textDay - (AI.used ? AI.used.text : 0))} / ${AI.textDay}`; }; showQ();
     M.card.addEventListener('click', async ev => {
@@ -120,7 +121,7 @@
       const text = M.$('[data-t]').value.trim(); if (!text) { say('Metin boş'); return; }
       M.$$('[data-op]').forEach(x => x.disabled = true); M.$('[data-r]').innerHTML = '<p class="mpl-wait">Yapay zekâ yazıyor…</p>';
       try {
-        const r = await api('POST', '/ai/text', { op: b.dataset.op, text });
+        const r = await api('POST', '/ai/text', { op: b.dataset.op, text, tone: M.$('[data-tone]') ? M.$('[data-tone]').value : '' });
         if (AI.used) AI.used.text++; showQ();
         M.$('[data-r]').innerHTML = r.list.map(v => `<div class="mpl-it"><p>${esc(v)}</p><div><button type="button" data-ap ${isT ? '' : 'disabled'}>Uygula</button><button type="button" data-cp>Kopyala</button></div></div>`).join('') || '<p class="mpl-wait">Sonuç boş döndü.</p>';
       } catch (x) { M.$('[data-r]').innerHTML = `<p class="mpl-err">${esc(x.message)}</p>`; }
@@ -128,30 +129,90 @@
     });
   }
 
-  /* Yapay zekâyla görsel üret */
-  function imageDialog() {
+  /* Yapay zekâ görsel stüdyosu: model, en/boy oranı, 12 profesyonel stil, akıllı istem, kurum renkleri,
+     referans görsel (FLUX.2 ile seçili görseli düzenleme/stil aktarma), yazılı tasarım (tipografi modeli) */
+  const ASP = [['1:1', 'Kare'], ['4:5', 'Instagram'], ['9:16', 'Hikâye'], ['16:9', 'Manşet'], ['3:4', 'Afiş'], ['4:3', 'Yatay']];
+  const STY_IC = { foto: '📷', kurumsal: '🏛️', minimal: '🌫️', ilustrasyon: '🖍️', izometrik: '🧊', uc_boyut: '💎', suluboya: '🎨', geleneksel: '🕌', desen: '✴️', neon: '⚡', kagit: '✂️', retro: '📰' };
+  const fitAspect = () => { const st = S(); if (!st || !st.canvas) return '4:5'; const r = st.canvas.width / st.canvas.height; let best = '1:1', d = 9; ASP.forEach(([k]) => { const [a, b] = k.split(':').map(Number), x = Math.abs(a / b - r); if (x < d) { d = x; best = k; } }); return best; };
+  const shrink = (src, max) => new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); try { res(c.toDataURL('image/jpeg', 0.88)); } catch (e) { rej(e); } }; im.onerror = () => rej(new Error('Görsel okunamadı')); im.src = src; });
+  function imageDialog(opts) {
     if (!needAi()) return; if (!AI.image) { say('Görsel üretimi yönetici tarafından kapatılmış'); return; }
-    const M = modal(head('🖼️ Yapay zekâyla görsel üret', 'Türkçe tarif yazabilirsiniz; görsel yazısız üretilir, metinleri tasarımda ekleyin.') + `
-      <div class="mpl-b"><textarea data-p rows="3" placeholder="Örn: Gün batımında Mardin taş evleri ve Mezopotamya ovası"></textarea>
-      <div class="mpl-row"><label>Stil<select data-s><option value="foto">Fotoğraf</option><option value="ilustrasyon">İllüstrasyon</option><option value="suluboya">Suluboya</option><option value="minimal">Sade arka plan</option><option value="geleneksel">Geleneksel motif</option></select></label><button type="button" class="p" data-go>Üret</button></div>
-      <div class="mpl-img" data-i></div><p class="mpl-hint" data-q></p></div>`, 'w');
-    const q = M.$('[data-q]'); const showQ = () => { q.textContent = AI.admin ? 'Yöneticilere günlük sınır uygulanmaz.' : `Bugünkü görsel hakkınız: ${Math.max(0, AI.imageDay - (AI.used ? AI.used.image : 0))} / ${AI.imageDay}`; }; showQ();
-    let src = '';
-    M.$('[data-go]').onclick = async () => {
-      const p = M.$('[data-p]').value.trim(); if (!p) { say('Görsel tarifini yazın'); return; }
-      const g = M.$('[data-go]'); g.disabled = true; M.$('[data-i]').innerHTML = '<p class="mpl-wait">Görsel üretiliyor (10–20 sn)…</p>';
+    opts = opts || {};
+    const models = AI.models && AI.models.length ? AI.models : [{ k: 'pro', label: 'FLUX.2 [dev] — profesyonel kalite', refs: 4 }];
+    const styles = AI.styles && AI.styles.length ? AI.styles : [{ k: 'foto', label: 'Fotoğraf' }];
+    const cur = sel(), refOk = !!(cur && (cur.type === 'photo' || cur.type === 'image') && cur.src);
+    const M = modal(head('🖼️ Yapay zekâ görsel stüdyosu', 'Türkçe anlatın; sanat yönetmeni gibi profesyonel bir isteme dönüştürülür. Cloudflare Workers AI · FLUX.2') + `
+      <div class="mpl-b mpl-gs"><textarea data-p rows="3" placeholder="Örn: Gün batımında Mardin taş evleri ve Mezopotamya ovası, afişin üst kısmında başlık için sade gökyüzü">${esc(opts.prompt || '')}</textarea>
+      <div class="mpl-gs-r"><span>Model</span><select data-m aria-label="Model">${models.map(m => `<option value="${m.k}" ${m.k === AI.imageModel ? 'selected' : ''} data-refs="${m.refs || 0}" data-text="${m.text ? 1 : ''}">${esc(m.label)}</option>`).join('')}</select></div>
+      <div class="mpl-gs-r"><span>Oran</span><div class="mpl-chips" data-a>${ASP.map(([k, n]) => `<button type="button" data-ak="${k}" class="${k === (opts.aspect || fitAspect()) ? 'on' : ''}">${n}<small>${k}</small></button>`).join('')}</div></div>
+      <div class="mpl-gs-r top"><span>Stil</span><div class="mpl-sty" data-sg>${styles.map((x, i) => `<button type="button" data-sk="${x.k}" class="${(opts.style ? x.k === opts.style : i === 0) ? 'on' : ''}"><i aria-hidden="true">${STY_IC[x.k] || '✦'}</i>${esc(x.label)}</button>`).join('')}</div></div>
+      <select data-s hidden>${styles.map(x => `<option value="${x.k}">${esc(x.label)}</option>`).join('')}</select>
+      <div class="mpl-gs-t" data-tx hidden><label>Görselde yazacak metin (tipografi modeli)<input data-txt maxlength="60" placeholder="Örn: BAHAR ŞENLİĞİ 2027"></label></div>
+      <div class="mpl-gs-o"><label><input type="checkbox" data-sm ${AI.smart === false ? '' : 'checked'}> Akıllı istem <small>tarifinizi profesyonel isteme çevirir</small></label>
+        <label><input type="checkbox" data-br ${AI.brand === false ? '' : 'checked'}> Kurum renkleri <small>MAÜ paletini kullanır</small></label>
+        <label><input type="checkbox" data-ly ${opts.layout === 'bg' ? 'checked' : ''}> Afiş zemini <small>başlık için boş alan bırakır</small></label>
+        <label data-rf ${refOk ? '' : 'hidden'}><input type="checkbox" data-ref ${opts.ref ? 'checked' : ''}> Seçili görseli referans al <small>düzenle, stilini değiştir ya da aynı konuyu yeniden çiz</small></label></div>
+      <div class="mpl-row"><span class="mpl-hint" data-q></span><button type="button" class="p" data-go>✨ Üret</button></div>
+      <div class="mpl-img" data-i></div></div>`, 'w');
+    const q = M.$('[data-q]'), $m = M.$('[data-m]');
+    const syncModel = () => { const o = $m.selectedOptions[0]; M.$('[data-tx]').hidden = !o.dataset.text; M.$('[data-rf]').hidden = !(refOk && +o.dataset.refs > 0) && !M.__var; };
+    const showQ = () => { const typo = $m.selectedOptions[0].dataset.text; q.textContent = AI.admin ? 'Yöneticilere günlük sınır uygulanmaz.' : typo ? `Yazılı tasarım hakkı: ${Math.max(0, AI.typoDay - (AI.used ? AI.used.typo || 0 : 0))} / ${AI.typoDay} · görsel: ${Math.max(0, AI.imageDay - (AI.used ? AI.used.image : 0))} / ${AI.imageDay}` : `Bugünkü görsel hakkınız: ${Math.max(0, AI.imageDay - (AI.used ? AI.used.image : 0))} / ${AI.imageDay}`; };
+    $m.onchange = () => { syncModel(); showQ(); }; syncModel(); showQ();
+    M.$('[data-a]').onclick = e => { const b = e.target.closest('[data-ak]'); if (!b) return; M.$$('[data-ak]').forEach(x => x.classList.toggle('on', x === b)); };
+    M.$('[data-sg]').onclick = e => { const b = e.target.closest('[data-sk]'); if (!b) return; M.$$('[data-sk]').forEach(x => x.classList.toggle('on', x === b)); M.$('[data-s]').value = b.dataset.sk; };
+    M.$('[data-s]').value = (M.$('[data-sk].on') || {}).dataset ? M.$('[data-sk].on').dataset.sk : 'foto';
+    let src = '', lastRef = '';
+    const go = async () => {
+      const p = M.$('[data-p]').value.trim(); if (!p) { say('Görsel tarifini yazın'); M.$('[data-p]').focus(); return; }
+      const g = M.$('[data-go]'); g.disabled = true; M.$('[data-i]').innerHTML = '<div class="mpl-gs-w"><span></span><p>Görsel üretiliyor… FLUX.2 [dev] en yüksek kalitede 15–40 sn sürebilir.</p></div>';
       try {
-        const r = await api('POST', '/ai/image', { prompt: p, style: M.$('[data-s]').value }); src = r.src; if (AI.used) AI.used.image++; showQ();
-        M.$('[data-i]').innerHTML = `<img src="${src}" alt=""><div class="mpl-row"><button type="button" class="p" data-add>Tuvale ekle</button><button type="button" data-bg>Zemin yap</button><button type="button" data-dl>İndir</button></div>`;
+        const o = $m.selectedOptions[0], refs = [];
+        if (M.$('[data-ref]').checked && +o.dataset.refs > 0) { const rs = M.__var || (cur && cur.src); if (rs) refs.push(await shrink(rs, 512)); }
+        const r = await api('POST', '/ai/image', { prompt: p, style: M.$('[data-s]').value, model: o.value, aspect: (M.$('[data-ak].on') || {}).dataset.ak, smart: M.$('[data-sm]').checked, brand: M.$('[data-br]').checked, layout: M.$('[data-ly]').checked ? 'bg' : '', refs, text: M.$('[data-txt]') ? M.$('[data-txt]').value : '' });
+        src = r.src; lastRef = refs[0] || ''; if (AI.used) { AI.used.image++; if (o.dataset.text) AI.used.typo = (AI.used.typo || 0) + 1; } showQ();
+        M.$('[data-i]').innerHTML = `<img src="${src}" alt="Yapay zekâ ile üretilen görsel"><div class="mpl-gs-meta">${esc(r.label || '')}${r.fallback ? ' · <b>seçilen model yanıt vermedi, ekonomik modelle üretildi</b>' : ''} · ${r.w}×${r.h}<details><summary>Kullanılan istem</summary><p>${esc(r.prompt || '')}</p></details></div>
+          <div class="mpl-row"><button type="button" class="p" data-add>Tuvale ekle</button><button type="button" data-bg>Zemin yap</button><button type="button" data-var title="Bu görseli referans alıp yeni bir sürüm üretir">Benzerini üret</button><button type="button" data-re>Yeniden üret</button><button type="button" data-dl>İndir</button></div>`;
       } catch (x) { M.$('[data-i]').innerHTML = `<p class="mpl-err">${esc(x.message)}</p>`; }
       g.disabled = false;
     };
+    M.$('[data-go]').onclick = go;
+    M.$('[data-p]').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
     M.card.addEventListener('click', ev => {
+      if (ev.target.closest('[data-re]')) { go(); return; }
       if (!src) return;
       if (ev.target.closest('[data-add]')) { placeImage(src, false); M.close(); }
       else if (ev.target.closest('[data-bg]')) { placeImage(src, true); M.close(); }
+      else if (ev.target.closest('[data-var]')) { const pro = [...$m.options].find(o => +o.dataset.refs > 0); if (!pro) { say('Referans görsel destekleyen model izinli değil'); return; } $m.value = pro.value; M.__var = src; M.$('[data-rf]').hidden = false; M.$('[data-ref]').checked = true; syncModel(); go(); }
       else if (ev.target.closest('[data-dl]')) { fetch(src).then(r => r.blob()).then(b => downloadBlob(b, 'yapay-zeka-gorsel.' + (b.type.includes('png') ? 'png' : 'jpg'))); }
     });
+    setTimeout(() => M.$('[data-p]').focus(), 30);
+    return M;
+  }
+
+  /* Tasarımı yapay zekâyla değerlendir: tuval görüntüsü görme yetenekli modele gösterilir */
+  const textsOf = () => { const st = S(); return st ? (st.elements || []).filter(e => e.type === 'text' && e.text).map(e => String(e.text).replace(/\s+/g, ' ')).join(' | ').slice(0, 1400) : ''; };
+  async function critiqueDialog() {
+    if (!needAi()) return; if (AI.critique === false && !AI.admin) { say('Tasarım değerlendirme yönetici tarafından kapatılmış'); return; }
+    const st = S(); if (!st || !st.canvas) { say('Önce bir tasarım açın'); return; }
+    const M = modal(head('🧑‍🎨 Tasarımı yapay zekâyla değerlendir', 'Kıdemli grafik tasarımcı gözüyle: hiyerarşi, tipografi, renk, hizalama, boşluk ve kurumsal uyum') + `
+      <div class="mpl-b"><div class="mpl-row"><label style="flex:1">Bu tasarım ne için?<input data-pu placeholder="Örn: Instagram duyurusu, kongre afişi, sertifika" value=""></label><button type="button" class="p" data-go>Değerlendir</button></div><div data-r class="mpl-cq"><p class="mpl-hint">Tasarımınızın görüntüsü yalnızca değerlendirme için Cloudflare Workers AI'ya gönderilir; saklanmaz.</p></div></div>`, 'w');
+    M.$('[data-go]').onclick = async () => {
+      const g = M.$('[data-go]'); g.disabled = true; M.$('[data-r]').innerHTML = '<div class="mpl-gs-w"><span></span><p>Tasarım inceleniyor…</p></div>';
+      try {
+        const sc = Math.min(1, 900 / Math.max(st.canvas.width, st.canvas.height)), c = await renderPoster(sc, { keep: true });
+        const r = await api('POST', '/ai/critique', { image: c.toDataURL('image/jpeg', 0.85), w: Math.round(st.canvas.width), h: Math.round(st.canvas.height), purpose: M.$('[data-pu]').value, texts: textsOf() });
+        if (AI.used) AI.used.text++;
+        const tone = r.puan >= 80 ? 'ok' : r.puan >= 60 ? 'mid' : 'low', pr = { 'yüksek': 'h', orta: 'm', 'düşük': 'l' };
+        M.$('[data-r]').innerHTML = `<div class="mpl-cq-h ${tone}"><div class="mpl-cq-s" style="--v:${r.puan}"><b>${r.puan}</b><small>/100</small></div><p>${esc(r.ozet)}</p></div>
+          ${r.guclu.length ? `<h6>Güçlü yönler</h6><ul class="mpl-cq-g">${r.guclu.map(x => `<li>✓ ${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${r.sorunlar.length ? `<h6>İyileştirme önerileri</h6><ol class="mpl-cq-i">${r.sorunlar.map(x => `<li><span class="pr ${pr[x.oncelik] || 'm'}">${esc(x.oncelik)}</span><b>${esc(x.alan)}</b> ${esc(x.sorun)}<em>→ ${esc(x.oneri)}</em></li>`).join('')}</ol>` : ''}
+          ${r.renk ? `<h6>Renk</h6><p>${esc(r.renk)}</p>` : ''}
+          ${r.baslik ? `<h6>Başlık önerisi</h6><div class="mpl-it"><p>${esc(r.baslik)}</p><div><button type="button" data-tt>Başlığa uygula</button></div></div>` : ''}`;
+        const tt = M.$('[data-tt]'); if (tt) tt.onclick = () => { const big = (st.elements || []).filter(e => e.type === 'text' && !e.locked).sort((a, b) => (b.fontSize || 0) - (a.fontSize || 0))[0]; if (!big) { say('Başlık metni bulunamadı'); return; } setText(big, r.baslik); commit('Başlık güncellendi'); };
+      } catch (x) { M.$('[data-r]').innerHTML = `<p class="mpl-err">${esc(x.message)}</p>`; }
+      g.disabled = false;
+    };
+    return M;
   }
   function placeImage(src, asBg) {
     const st = S(); if (!st) return;
@@ -504,7 +565,8 @@
     ['Haber metninden afiş', '📰', newsDialog, 'haber duyuru metin otomatik'],
     ['Hızlı Başlat — fikirden tasarım', '✨', () => { const t = prompt('Ne tasarlayalım? (tür, başlık, tarih, yer…)'); if (t && window.madiAiDesign) window.madiAiDesign.open(t); }, 'yapay zeka asistan hızlı başlat'],
     ['Metni yapay zekâyla geliştir', '✍️', textDialog, 'yazım düzelt kısalt başlık slogan çeviri ai'],
-    ['Yapay zekâyla görsel üret', '🖼️', imageDialog, 'görsel resim üret flux ai'],
+    ['Yapay zekâyla görsel üret', '🖼️', imageDialog, 'görsel resim üret flux ai stüdyo'],
+    ['Tasarımı yapay zekâyla değerlendir', '🧑‍🎨', critiqueDialog, 'değerlendir eleştiri puan geri bildirim tasarım ai'],
     ['Akıllı arka plan kaldır (seçili fotoğraf)', '✂️', smartRemoveBg, 'arka plan sil dekupe remove background'],
     ['Yayın öncesi kurumsal denetim (tarih, unvan, logo)', '🛡️', auditDialog, 'denetim kontrol hata tarih unvan yazım yayın'],
     ['Seçili metni toplu üretim alanı yap', '🏷️', makeField, 'alan yer tutucu placeholder'],
@@ -587,6 +649,25 @@
 .mpl-hint{color:#97a0cc;font-size:12px;margin:8px 0 0}.mpl-err{color:#fda4af;margin:6px 0}.mpl-wait{color:#c7cbff}
 .mpl-ops{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.mpl-it{background:#151b44;border:1px solid #ffffff12;border-radius:10px;padding:10px;margin-top:8px}.mpl-it p{margin:0 0 8px;white-space:pre-wrap}.mpl-it div{display:flex;gap:6px}
 .mpl-img img{max-width:100%;border-radius:10px;margin-top:10px;display:block}
+.mpl-gs-r{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:10px;margin-top:10px}.mpl-gs-r.top{align-items:start}.mpl-gs-r>span{font-size:12px;color:#a1a1aa;font-weight:600}
+.mpl-gs-r select{width:100%}
+.mpl-chips{display:flex;flex-wrap:wrap;gap:6px}.mpl-chips button{display:flex;flex-direction:column;align-items:center;padding:6px 10px;border-radius:10px;border:1px solid #3f3f46;background:transparent;color:inherit;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;line-height:1.15}.mpl-chips button small{font-weight:500;opacity:.6;font-size:10.5px}
+.mpl-chips button.on,.mpl-sty button.on{border-color:#8f1860;background:#8f186026;color:#fff}
+.mpl-sty{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}.mpl-sty button{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:10px;border:1px solid #3f3f46;background:transparent;color:inherit;font:500 12px Inter,system-ui,sans-serif;cursor:pointer;text-align:left}.mpl-sty button i{font-style:normal}
+.mpl-sty button:hover,.mpl-chips button:hover{border-color:#71717a}
+.mpl-gs-t{margin-top:10px}.mpl-gs-t label{display:block;font-size:12px;color:#a1a1aa}.mpl-gs-t input{width:100%;margin-top:4px}
+.mpl-gs-o{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:12px 0 4px}.mpl-gs-o label{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;cursor:pointer}.mpl-gs-o label small{display:block;color:#a1a1aa;font-size:11px}.mpl-gs-o label[hidden]{display:none}
+.mpl-gs-o label>input{margin-top:3px;accent-color:#8f1860}
+.mpl-gs-w{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 0;color:#a1a1aa;font-size:12.5px;text-align:center}.mpl-gs-w span{width:28px;height:28px;border-radius:50%;border:3px solid #3f3f46;border-top-color:#8f1860;animation:mplspin .8s linear infinite}@keyframes mplspin{to{transform:rotate(360deg)}}
+.mpl-gs-meta{font-size:11.5px;color:#a1a1aa;margin:8px 0}.mpl-gs-meta details{margin-top:4px}.mpl-gs-meta summary{cursor:pointer}.mpl-gs-meta p{margin:4px 0 0;font-size:11px;line-height:1.45}
+.mpl-cq h6{margin:14px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#a1a1aa}
+.mpl-cq-h{display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff12}.mpl-cq-h p{margin:0;font-size:13.5px;line-height:1.45}
+.mpl-cq-s{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;align-content:center;background:conic-gradient(var(--c,#8f1860) calc(var(--v)*1%),#27272a 0);position:relative}.mpl-cq-s::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#18181b}.mpl-cq-s b,.mpl-cq-s small{position:relative;line-height:1}.mpl-cq-s b{font-size:19px}.mpl-cq-s small{font-size:10px;color:#a1a1aa}
+.mpl-cq-h.ok .mpl-cq-s{--c:#22c55e}.mpl-cq-h.mid .mpl-cq-s{--c:#eab308}.mpl-cq-h.low .mpl-cq-s{--c:#ef4444}
+.mpl-cq-g,.mpl-cq-i{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:12.5px}.mpl-cq-g li{color:#bbf7d0}
+.mpl-cq-i li{padding:8px 10px;border-radius:10px;background:#ffffff06;border:1px solid #ffffff10;line-height:1.45}.mpl-cq-i b{margin-right:4px;text-transform:capitalize}.mpl-cq-i em{display:block;font-style:normal;color:#e4e4e7;margin-top:3px}
+.mpl-cq-i .pr{float:right;font-size:10.5px;padding:1px 7px;border-radius:99px;margin-left:6px}.pr.h{background:#ef444426;color:#fca5a5}.pr.m{background:#eab30826;color:#fde68a}.pr.l{background:#22c55e22;color:#bbf7d0}
+@media (max-width:600px){.mpl-gs-o{grid-template-columns:1fr}.mpl-gs-r{grid-template-columns:1fr}}
 .mpl-steps{margin:0;padding-left:20px}.mpl-steps li{margin-bottom:14px}.mpl-steps code,.mpl-chips code{background:#1b2150;border-radius:5px;padding:1px 5px;color:#e5a5cb}.mpl-chips{flex:1}
 .mpl-tb{overflow:auto;max-height:180px;border:1px solid #ffffff14;border-radius:8px;margin-top:6px}.mpl-tb table{border-collapse:collapse;width:100%;font-size:12px}.mpl-tb th,.mpl-tb td{padding:4px 8px;border-bottom:1px solid #ffffff10;text-align:left;white-space:nowrap}.mpl-tb th{background:#151b44;position:sticky;top:0}
 .mpl-cal h6{margin:14px 0 6px;color:#a5adff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}.mpl-cal h6:first-child{margin-top:0}
@@ -612,6 +693,6 @@
     if (CL().uid) await aiLoad();
     hookAssistant(); hookAdmin(); homeCard();
   }
-  window.madiPlus = { AI, aiLoad, auditDialog, auditContent, checkText, bulkDialog, calendarDialog, newsDialog, textDialog, imageDialog, smartRemoveBg, openPalette, upcoming, parseCSV, parseXLSX, fieldsIn, fillPages, sortSpeakers, makeField, runBulk };
+  window.madiPlus = { AI, aiLoad, critiqueDialog, auditDialog, auditContent, checkText, bulkDialog, calendarDialog, newsDialog, textDialog, imageDialog, smartRemoveBg, openPalette, upcoming, parseCSV, parseXLSX, fieldsIn, fillPages, sortSpeakers, makeField, runBulk };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

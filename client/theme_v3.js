@@ -120,6 +120,12 @@
     const it = document.createElement('button'); it.type = 'button'; it.id = 'v3Kurum'; it.setAttribute('role', 'menuitem');
     it.innerHTML = '<span class="ic" aria-hidden="true">🏛️</span><span>Kurum: logo, palet, yazı tipi</span>';
     const hr = m.querySelector('hr'); m.insertBefore(it, hr || null);
+    if (!$id('v3Crit')) {
+      const c2 = document.createElement('button'); c2.type = 'button'; c2.id = 'v3Crit'; c2.setAttribute('role', 'menuitem');
+      c2.innerHTML = '<span class="ic" aria-hidden="true">🧑‍🎨</span><span>Tasarımı yapay zekâyla değerlendir</span>';
+      m.insertBefore(c2, it);
+      c2.addEventListener('click', e => { e.stopPropagation(); m.classList.add('hidden'); const mb = $id('mdiMoreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); const P = window.madiPlus; if (P && P.critiqueDialog) P.critiqueDialog(); else say('Yapay zekâ yüklenmedi'); });
+    }
     const sp = $id('btnStartPresent');
     if (sp && !$id('v3Sunum')) {
       const s2 = document.createElement('button'); s2.type = 'button'; s2.id = 'v3Sunum'; s2.setAttribute('role', 'menuitem');
