@@ -15543,7 +15543,14 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
   ];
   const kid = s => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0; h2 = Math.imul(h2 ^ s.charCodeAt(i), 2246822519) >>> 0; } return 'k' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0'); };
   const FONTS = ['Montserrat', 'Playfair Display', 'Oswald', 'Cinzel', 'Cormorant Garamond', 'Great Vibes', 'Anton'];
-  async function fontsReady() { try { await Promise.all(FONTS.flatMap(f => ['400', '500', '600', '700', '800'].map(w => document.fonts.load(`${w} 40px "${f}"`)).concat([document.fonts.load(`italic 500 40px "${f}"`)]))); await document.fonts.ready; } catch (e) { } }
+  /* yazı tipleri gerçekten yüklenene kadar bekler: ölçüm, yedek yazı tipiyle yapılırsa şablon taşar */
+  async function fontsReady() {
+    try { await Promise.all(FONTS.flatMap(f => ['400', '500', '600', '700', '800'].map(w => document.fonts.load(`${w} 40px "${f}"`)).concat([document.fonts.load(`italic 500 40px "${f}"`)]))); await document.fonts.ready; } catch (e) { }
+    const c = document.createElement('canvas').getContext('2d'), probe = 'Mardin Artuklu ÜĞİŞÇÖ 2027';
+    const ok = f => { c.font = `700 40px monospace`; const a = c.measureText(probe).width; c.font = `700 40px "${f}", monospace`; return Math.abs(c.measureText(probe).width - a) > 0.5; };
+    for (let i = 0; i < 75; i++) { const miss = FONTS.filter(f => !ok(f)); if (!miss.length) return true; if (i % 10 === 0) try { await Promise.all(miss.map(f => document.fonts.load(`700 40px "${f}"`))); } catch (e) { } await sleep(200); }
+    console.warn('Bazı yazı tipleri yüklenemedi; şablon ölçüleri yaklaşık olabilir'); return false;
+  }
   function buildOne(t, imgOf) {
     const [id, name, cat, fmt, lay, pal, img, c] = t; const b = new Builder(fmt, P[pal]);
     L[lay](b, c, img ? imgOf(img) : null);
@@ -15591,6 +15598,36 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
     try { say('Şablon açılıyor…'); const rec = await api('GET', '/ktpl/' + t.id); if (!rec || !rec.d) throw new Error('Şablon okunamadı'); const d = rec.d; d.tpl = null; HM().openProject({ id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: t.name, d }); try { if (window.__madiHome && window.__madiHome.hide) window.__madiHome.hide(); } catch (e) { } }
     catch (e) { say(e.message); }
   }
+  const PALN = { bordo: 'MAÜ Bordo', lacivert: 'Lacivert', gece: 'Gece', tas: 'Mardin Taşı', beyaz: 'Beyaz', zumrut: 'Zümrüt' };
+  const byId = () => { const m = {}; T.forEach(t => { m[kid('tp:' + t[0])] = t; }); return m; };
+  async function preview(t) {
+    const src = byId()[t.id], m = document.createElement('div'); m.className = 'tp-pv'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', t.name);
+    m.innerHTML = `<div class="tp-pc"><button type="button" class="tp-x" data-x aria-label="Kapat">✕</button><div class="tp-pi"><img data-im src="${esc(t.thumb || '')}" alt="${esc(t.name)} önizleme"></div><div class="tp-pr"><small>${esc(t.cat || 'Genel')} · ${esc((F[src && src[3]] || {}).n || '')}</small><h3>${esc(t.name)}</h3>
+      ${src ? `<p class="tp-pl">Renk teması</p><div class="tp-pp">${Object.keys(P).map(k => `<button type="button" data-pal="${k}" class="${k === src[5] ? 'on' : ''}" title="${PALN[k]}"><i style="background:${P[k].bg};box-shadow:inset 0 0 0 3px ${P[k].acc}"></i><span>${PALN[k]}</span></button>`).join('')}</div><p class="tp-ph">Renk değiştirince önizleme yenilenir; şablon seçtiğiniz renkle açılır.</p>` : ''}
+      <button type="button" class="tp-use" data-use>Bu şablonla başla</button><p class="tp-ph">Tüm metinler, fotoğraflar ve renkler editörde değiştirilebilir.</p></div></div>`;
+    document.body.appendChild(m);
+    const close = () => { m.remove(); document.removeEventListener('keydown', kd, true); }, kd = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', kd, true);
+    let pal = src ? src[5] : null, built = null, stock = null;
+    const imgFor = async () => { if (!stock) { try { stock = await stockMap(); } catch (e) { stock = {}; } } return k => stock[k] || placeholder(k); };
+    m.addEventListener('mousedown', e => { if (e.target === m) close(); });
+    m.addEventListener('click', async e => {
+      if (e.target.closest('[data-x]')) return close();
+      const pb = e.target.closest('[data-pal]');
+      if (pb && src) {
+        pal = pb.dataset.pal; m.querySelectorAll('[data-pal]').forEach(x => x.classList.toggle('on', x === pb));
+        if (pal === src[5]) { built = null; m.querySelector('[data-im]').src = t.thumb; return; }
+        m.querySelector('.tp-pi').classList.add('ld');
+        try { await fontsReady(); const io = await imgFor(), x = src.slice(); x[5] = pal; built = buildOne(x, io); m.querySelector('[data-im]').src = await renderThumb(built.d, 520); } catch (er) { say(er.message); }
+        m.querySelector('.tp-pi').classList.remove('ld'); return;
+      }
+      if (e.target.closest('[data-use]')) {
+        if (built) { const d = JSON.parse(JSON.stringify(built.d)); close(); HM().openProject({ id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: t.name, d }); try { HM().hide && HM().hide(); } catch (er) { } }
+        else { close(); openK(t); }
+      }
+    });
+    setTimeout(() => { const u = m.querySelector('[data-use]'); u && u.focus(); }, 30);
+  }
   function cards(list, cls) {
     return list.map(t => `<button type="button" class="${cls}" data-kt="${t.id}" title="${esc(t.name)}"><span class="im" style="aspect-ratio:${Math.round(t.w)}/${Math.round(t.h)};background-image:url('${esc(t.thumb || '')}')"></span><b>${esc(t.name)}</b><small>${esc(t.cat || 'Genel')}</small></button>`).join('');
   }
@@ -15608,7 +15645,7 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
       <div class="tp-f">${['', ...fmts].map(f => `<button type="button" data-tf="${f}" class="${FILT.fmt === f ? 'on' : ''}">${FMTN[f] || f}</button>`).join('')}</div>
       <div class="tp-g">${cards(list, 'tp-k') || '<p class="tp-e">Bu filtreyle şablon yok.</p>'}</div>`;
     const qi = sec.querySelector('[data-tq]'); let tq; qi.oninput = () => { clearTimeout(tq); tq = setTimeout(() => { FILT.q = qi.value; const pos = qi.selectionStart; render(); const n = $id('tpPro').querySelector('[data-tq]'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } }, 200); };
-    sec.onclick = e => { const a = e.target.closest('[data-tc]'), f = e.target.closest('[data-tf]'), k = e.target.closest('[data-kt]'); if (a) { FILT.cat = a.dataset.tc; render(); } else if (f) { FILT.fmt = f.dataset.tf; render(); } else if (k) { const t = KT.find(x => x.id === k.dataset.kt); if (t) openK(t); } };
+    sec.onclick = e => { const a = e.target.closest('[data-tc]'), f = e.target.closest('[data-tf]'), k = e.target.closest('[data-kt]'); if (a) { FILT.cat = a.dataset.tc; render(); } else if (f) { FILT.fmt = f.dataset.tf; render(); } else if (k) { const t = KT.find(x => x.id === k.dataset.kt); if (t) preview(t); } };
   }
   function renderEditor() {
     const pane = $id('pane-templates'); if (!pane || !KT || !KT.length) return;
@@ -15650,8 +15687,18 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
 .tp-k b{display:block;padding:10px 12px 0;font:600 13px/1.3 Inter,system-ui,sans-serif;color:#fafafa}.tp-k small{display:block;padding:2px 12px 11px;font-size:11.5px;color:#a1a1aa}
 .tp-e{color:#a1a1aa;font-size:13px}
 html.tp-has #home #hKt{display:none!important}
+.tp-pv{position:fixed;inset:0;z-index:9500;display:grid;place-items:center;background:#000b;backdrop-filter:blur(4px)}
+.tp-pc{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,1fr);gap:22px;width:min(980px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:22px;border-radius:18px;background:#121214;border:1px solid #27272a;color:#fafafa;font:14px Inter,system-ui,sans-serif;overflow:auto}
+.tp-pi{display:grid;place-items:center;background:#0a0a0b;border-radius:12px;padding:14px;min-height:320px;position:relative}.tp-pi img{max-width:100%;max-height:calc(100vh - 120px);border-radius:8px;box-shadow:0 18px 40px #0008}
+.tp-pi.ld::after{content:"";position:absolute;width:30px;height:30px;border-radius:50%;border:3px solid #3f3f46;border-top-color:#8f1860;animation:mplspin .8s linear infinite}
+.tp-pr small{color:#a1a1aa;font-size:12px}.tp-pr h3{margin:6px 0 16px;font:800 22px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.01em}
+.tp-pl{margin:0 0 8px;font-size:12px;color:#a1a1aa;text-transform:uppercase;letter-spacing:.08em}.tp-pp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tp-pp button{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;border:1px solid #27272a;background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}.tp-pp button.on{border-color:#8f1860;background:#8f186020}.tp-pp i{width:22px;height:22px;border-radius:50%;flex:none}
+.tp-ph{font-size:11.5px;color:#71717a;margin:8px 0 0}.tp-use{width:100%;height:46px;margin-top:20px;border:0;border-radius:12px;background:#8f1860;color:#fff;font:700 14.5px Inter,system-ui,sans-serif;cursor:pointer}.tp-use:hover{background:#a8236f}
+.tp-x{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:9px;border:1px solid #3f3f46;background:#18181b;color:#fafafa;cursor:pointer;z-index:1}
+@media (max-width:760px){.tp-pc{grid-template-columns:1fr}.tp-pi{min-height:0}}
 #tpProEd{margin:0 0 14px;padding:10px;border:1px solid #27272a;border-radius:12px;background:#0c0c0f}
-#tpProEd .tp-eh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}#tpProEd .tp-eh b{font-size:12.5px;color:#fafafa}#tpProEd select{max-width:150px;font-size:11.5px}
+#tpProEd .tp-eh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}#tpProEd .tp-eh b{font-size:12.5px;color:#fafafa}#tpProEd select{max-width:150px;font-size:11.5px;background:#18181b;color:#fafafa;border:1px solid #3f3f46;border-radius:8px;padding:3px 6px}
 #tpProEd .tp-eg{columns:2;column-gap:8px}.tp-ek{margin-bottom:8px;border-radius:10px}.tp-ek b,.tp-ek small{display:none}
 #tpProEd .tp-more{width:100%;height:30px;border:1px solid #27272a;border-radius:9px;background:transparent;color:#d4d4d8;font-size:12px;cursor:pointer}
 .tp-log{max-height:180px;overflow:auto;background:#0a0a0b;border:1px solid #27272a;border-radius:10px;padding:10px;font:11.5px/1.5 ui-monospace,monospace;color:#a1a1aa;white-space:pre-wrap}
