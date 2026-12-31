@@ -114,7 +114,20 @@
     a.before(b);
     const ex = $id('tplExport'); const g = ex && ex.parentElement; if (g && g !== a && !a.contains(g)) { g.classList.add('v3-tg'); a.appendChild(g); }
   }
-  function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplTools(); } catch (e) { } }
+  /* ---------- 11) MAÜ Kurum başlık düğmesi yerine "⋯" menüsünde tek satır ---------- */
+  function kurumItem() {
+    const m = $id('mdiMoreMenu'), kb = $id('mkuBtn'); if (!m || !kb || $id('v3Kurum')) return;
+    const it = document.createElement('button'); it.type = 'button'; it.id = 'v3Kurum'; it.setAttribute('role', 'menuitem');
+    it.innerHTML = '<span class="ic" aria-hidden="true">🏛️</span><span>Kurum: logo, palet, yazı tipi</span>';
+    const hr = m.querySelector('hr'); m.insertBefore(it, hr || null);
+    it.addEventListener('click', e => {
+      e.stopPropagation(); const mb = $id('mdiMoreBtn'), r = mb ? mb.getBoundingClientRect() : { bottom: 56, right: innerWidth - 8 };
+      m.classList.add('hidden'); if (mb) mb.setAttribute('aria-expanded', 'false');
+      kb.click();
+      const pop = document.querySelector('.mku-pop.mku-menu'); if (pop) { pop.style.top = Math.round(r.bottom + 6) + 'px'; pop.style.left = Math.round(Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth))) + 'px'; }
+    });
+  }
+  function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplTools(); kurumItem(); } catch (e) { } }
   setInterval(loop, 160);
   addEventListener('resize', loop); document.addEventListener('scroll', loop, true);
 
@@ -239,7 +252,11 @@ body:not(.home-open) header #btnNewDesign,body:not(.home-open) header #btnToggle
 #pane-arrange .grid:has(>[data-act="go-size"]){grid-template-columns:1fr!important}
 /* 9) Akıllı araçlar: hızlı araç şeritleri kesilmesin */
 #pane-magic .flex.overflow-x-auto,#pane-magic .mdt-chips{flex-wrap:wrap!important;overflow:visible!important}
-/* 10) MAÜ Kurum menüsü tema renklerinde */
+html.dark .mdu-menu{background:#0c0c0f!important;border-color:#27272a!important}
+html.dark .mdu-menu button:hover{background:#18181b!important}
+html.dark .mdu-menu hr{border-color:#27272a!important}
+/* 10) MAÜ Kurum menüsü tema renklerinde; başlıktaki düğme gizli (⋯ menüsünden açılır) */
+body:not(.home-open) header #mkuBtn{display:none!important}
 .mku-eb{border:1px solid #3f3f46!important;background:transparent!important;background-image:none!important;color:#e4e4e7!important;box-shadow:none!important}
 .mku-eb:hover{border-color:#8f1860!important;color:#fff!important}
 html:not(.dark) .mku-eb{border-color:#d4d4d8!important;color:#27272a!important}

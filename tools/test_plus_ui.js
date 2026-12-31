@@ -95,7 +95,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok('denetim penceresi: tümünü düzelt', await p.evaluate(() => state.elements.some(e => e.text === 'Prof. Dr. Ayşe Kaya · 12 Mayıs 2027 Çarşamba')), await p.evaluate(() => state.elements.map(e => e.text).join(' | ')));
     await p.evaluate(() => document.querySelector('.mpl-md [data-x]').click());
     // kurum menüsü
-    await p.click('#mkuBtn'); await p.waitForSelector('.mku-menu .mpl-mn'); ok('kurum menüsünde Araçlar + Yapay zekâ bölümü', await p.evaluate(() => /Toplu üretim/.test(document.querySelector('.mpl-mn').textContent) && /görsel üret/.test(document.querySelector('.mpl-mn').textContent)));
+    await p.evaluate(() => document.getElementById('mkuBtn').click()); await p.waitForSelector('.mku-menu .mpl-mn'); ok('kurum menüsünde Araçlar + Yapay zekâ bölümü', await p.evaluate(() => /Toplu üretim/.test(document.querySelector('.mpl-mn').textContent) && /görsel üret/.test(document.querySelector('.mpl-mn').textContent)));
     await p.keyboard.press('Escape'); await p.evaluate(() => { const m = document.querySelector('.mku-pop'); if (m) m.remove(); });
     // yönetim konsolu AI kartı
     await p.evaluate(() => window.madiAdmin.open('kurum')); await p.waitForSelector('.mpl-aic', { timeout: 10000 });
