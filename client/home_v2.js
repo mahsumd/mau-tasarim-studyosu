@@ -13,6 +13,7 @@
   if (window.madiHomeV2) return;
   let off = false; try { off = localStorage.getItem('madiHomeV2') === '0'; } catch (e) { }
   if (off) return;
+  const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const HM = () => window.__madiHome || {}, say = m => { try { toast(m); } catch (e) { } };
   const P = () => window.madiPlus || {};
@@ -121,7 +122,7 @@
       kt.classList.toggle('hv2-hide', empty && !admin); kt.classList.toggle('hv2-empty', empty && admin);
     }
     const lite = $('#btnLite'); if (lite && !lite.dataset.v2) { lite.dataset.v2 = '1'; lite.setAttribute('aria-label', 'Hafif mod'); }
-    if (lite) { const on = document.body.classList.contains('lite'); lite.textContent = '⚡ Hafif mod: ' + (on ? 'açık' : 'kapalı'); lite.classList.toggle('on', on); lite.title = (on ? 'Hafif mod açık' : 'Hafif mod kapalı') + ' — animasyon ve gölgeleri kapatıp uygulamayı hızlandırır'; }
+    if (lite) { const on = document.body.classList.contains('lite'); setT(lite, '⚡ Hafif mod: ' + (on ? 'açık' : 'kapalı')); lite.classList.toggle('on', on); const tt = (on ? 'Hafif mod açık' : 'Hafif mod kapalı') + ' — animasyon ve gölgeleri kapatıp uygulamayı hızlandırır'; if (lite.title !== tt) lite.title = tt; }
     const pg = $('#hPg'); if (pg && pg.querySelector('p.mu') && !pg.querySelector('.hv2-pe')) {
       pg.querySelector('p.mu').outerHTML = '<div class="hv2-pe"><span>Henüz tasarımınız yok. Yukarıya etkinliğinizi yazın ya da bir şablon seçin; çalışmalarınız otomatik kaydedilir.</span><button type="button" class="hv2-pb">İlk tasarımımı oluştur</button></div>';
       pg.querySelector('.hv2-pb').onclick = () => { $('#hv2Start').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('#hv2Q').focus(), 300); };
@@ -130,7 +131,7 @@
     const tg = $('#hTg'); if (tg) {
       const n = tg.querySelectorAll(':scope > .tc').length; let mb = $('#hv2TplMore');
       if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'hv2TplMore'; mb.className = 'hv2-more'; tg.after(mb); mb.onclick = () => { const o = tg.classList.toggle('hv2-open'); mb.dataset.o = o ? '1' : ''; tidy(); if (!o) $('#hTpl').scrollIntoView({ behavior: 'smooth' }); }; }
-      mb.hidden = n <= 12; mb.textContent = tg.classList.contains('hv2-open') ? 'Daha az göster' : `${n - 12} şablon daha göster`;
+      if (mb.hidden !== (n <= 12)) mb.hidden = n <= 12; setT(mb, tg.classList.contains('hv2-open') ? 'Daha az göster' : `${n - 12} şablon daha göster`);
     }
     if (sb && !sb.dataset.v2g && sb.querySelector('[data-g=bin]')) {
       sb.dataset.v2g = '1';

@@ -31,7 +31,7 @@
     const e = sel(), box = $id('selectionBox');
     const editing = document.activeElement && document.activeElement.isContentEditable;
     const r = box && getComputedStyle(box).display !== 'none' ? box.getBoundingClientRect() : null;
-    if (!e || !r || r.width < 4 || editing || !inEditor() || document.querySelector('.mpl-md,.mdt-ai,#mdAdm') || window.__v3Drag) { qa.hidden = true; return; }
+    if (!e || !r || r.width < 4 || editing || !inEditor() || document.querySelector('.mpl-md,.mdt-ai,#mdAdm') || window.__v3Drag) { if (!qa.hidden) qa.hidden = true; return; }
     const kind = e.type === 'text' ? 'text' : (e.type === 'photo' || e.type === 'image') && e.src ? 'img' : '';
     const sig = e.id + '|' + kind + '|' + !!e.locked;
     if (qa.dataset.sig !== sig) {
@@ -39,7 +39,7 @@
       qa.innerHTML = (kind === 'text' ? `<button type="button" data-q="ai" class="acc">${IC.ai}Yapay zekâ</button><i></i>` : kind === 'img' ? `<button type="button" data-q="bg" class="acc">${IC.cut}Arka plan</button><i></i>` : '')
         + `<button type="button" data-q="dup" title="Çoğalt (Ctrl+D)" aria-label="Çoğalt">${IC.dup}</button><button type="button" data-q="lock" title="${e.locked ? 'Kilidi aç' : 'Kilitle'}" aria-label="${e.locked ? 'Kilidi aç' : 'Kilitle'}" class="${e.locked ? 'on' : ''}">${e.locked ? IC.lock : IC.unlock}</button><button type="button" data-q="del" title="Sil (Delete)" aria-label="Sil" class="dg">${IC.del}</button>`;
     }
-    qa.hidden = false;
+    if (qa.hidden) qa.hidden = false;
     const w = qa.offsetWidth || 200, h = qa.offsetHeight || 36;
     let top = r.bottom + 12; if (top + h > innerHeight - 70) top = Math.max(70, r.top - h - 12);
     const left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
@@ -64,7 +64,7 @@
     document.body.classList.add('v3-float');
     const none = !!(sel() == null && !(S() && S().multiSel && S().multiSel.length));
     const ns = $id('noSelectionText'); const empty = ns ? !ns.classList.contains('hidden') && getComputedStyle(ns).display !== 'none' : none;
-    document.body.classList.toggle('v3-nosel', empty);
+    document.body.classList.toggle('v3-nosel', empty && !document.querySelector('.mdu-tour'));
     const r = vp.getBoundingClientRect();
     c.style.setProperty('--v3l', Math.round(r.left + 12) + 'px'); c.style.setProperty('--v3w', Math.max(320, Math.round(r.width - 24)) + 'px'); c.style.setProperty('--v3t', Math.round(r.top + 10) + 'px');
   }
@@ -97,24 +97,24 @@
   ap.onclick = () => { try { addPage(false); } catch (e) { say('Sayfa eklenemedi'); } };
   function drawAp() {
     const pc = $id('posterCanvas'), vp = $id('canvasViewport');
-    if (!pc || !vp || !inEditor() || typeof addPage !== 'function') { ap.hidden = true; return; }
+    if (!pc || !vp || !inEditor() || typeof addPage !== 'function' || innerWidth < 768) { if (!ap.hidden) ap.hidden = true; return; }
     const r = pc.getBoundingClientRect(), v = vp.getBoundingClientRect();
     const top = r.bottom + 14;
-    const pb = $id('pageBar'), pr = pb && getComputedStyle(pb).display !== 'none' ? pb.getBoundingClientRect() : null;
-    if (r.width < 80 || top + 40 > v.bottom - 54 || top < v.top) {
-      // sayfanın altında yer yoksa sayfa çubuğunun yanına geçer
-      if (!pr || pr.width < 10 || innerWidth < 700) { ap.hidden = true; return; }
-      ap.hidden = false; ap.classList.add('mini'); ap.style.left = Math.round(pr.right + 8) + 'px'; ap.style.top = Math.round(pr.top + (pr.height - 38) / 2) + 'px'; ap.style.width = 'auto'; return;
-    }
-    ap.hidden = false; ap.classList.remove('mini'); ap.style.left = Math.round(r.left) + 'px'; ap.style.top = Math.round(top) + 'px'; ap.style.width = Math.round(r.width) + 'px';
+    // Sayfanın altında yer yoksa gösterilmez: sayfa çubuğundaki ＋ aynı işi yapar (yinelenen düğme olmasın)
+    if (r.width < 80 || top + 40 > v.bottom - 54 || top < v.top) { if (!ap.hidden) ap.hidden = true; return; }
+    if (ap.hidden) ap.hidden = false; ap.style.left = Math.round(r.left) + 'px'; ap.style.top = Math.round(top) + 'px'; ap.style.width = Math.round(r.width) + 'px';
   }
 
-  function tplLabels() {
-    const a = $id('tplBlank'), n = $id('tplNew');
-    if (a && !a.dataset.v3) { a.dataset.v3 = '1'; a.title = a.textContent.trim(); a.textContent = '＋ Boş tasarım'; }
-    if (n && !n.dataset.v3) { n.dataset.v3 = '1'; n.title = n.textContent.trim(); n.textContent = '＋ Şablon olarak kaydet'; }
+  /* ---------- 6) sadeleştirme: şablon araçları açılır kutuda ---------- */
+  function tplTools() {
+    const a = $id('tplActions'); if (!a || a.dataset.v3t) return; a.dataset.v3t = '1';
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'v3TplTools'; b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', 'tplActions');
+    b.innerHTML = '<span>Şablon araçları</span><em aria-hidden="true">▾</em>';
+    b.onclick = () => { const o = a.classList.toggle('v3-open'); b.setAttribute('aria-expanded', String(o)); };
+    a.before(b);
+    const ex = $id('tplExport'); const g = ex && ex.parentElement; if (g && g !== a && !a.contains(g)) { g.classList.add('v3-tg'); a.appendChild(g); }
   }
-  function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplLabels(); } catch (e) { } }
+  function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplTools(); } catch (e) { } }
   setInterval(loop, 160);
   addEventListener('resize', loop); document.addEventListener('scroll', loop, true);
 
@@ -220,19 +220,38 @@ html:not(.dark) #v3RsM{background:#fff;border-color:#e4e4e7}html:not(.dark) #v3R
 .mdt-chip.on{background:#8f1860!important;border-color:#8f1860!important;color:#fff!important}
 .mdi-launch{background:#8f1860!important;background-image:none!important;border-color:#a8236f!important}
 .mdi-launch:hover{background:#74134e!important}
-/* 4) şablon paneli üst kutusu tek satır */
-#tplActions{display:grid!important;grid-template-columns:1fr 1fr;gap:6px;padding:8px!important;border-radius:10px!important;background:transparent!important;border-color:#27272a!important}
+/* 4) şablon paneli: araçlar tek açılır kutuda (Boş tasarım, şablon kaydet/güncelle, numaralar, yedek) */
+#v3TplTools{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 12px;border:1px solid #27272a;border-radius:9px;background:transparent;color:#a1a1aa;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer}
+#v3TplTools:hover{color:#fafafa;border-color:#3f3f46}#v3TplTools[aria-expanded=true] em{transform:rotate(180deg)}#v3TplTools em{font-style:normal;transition:transform .15s}
+html:not(.dark) #v3TplTools{border-color:#e4e4e7;color:#52525b}
+#tplActions{display:none!important}
+#tplActions.v3-open{display:flex!important;flex-direction:column;gap:6px;padding:8px!important;margin-top:-8px;border-radius:10px!important;background:transparent!important;border-color:#27272a!important}
 #tplActions>div.text-\\[11px\\]{display:none!important}
-#tplActions>div.grid{grid-column:1/-1;margin-top:0!important}
-#tplActions button{width:100%!important;margin:0!important;padding:6px 8px!important;font-size:12px!important;border-radius:8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tplActions .grid{display:flex!important;flex-direction:column;gap:6px;margin:0!important}
+#tplActions button{width:100%!important;margin:0!important;padding:7px 10px!important;font-size:12px!important;border-radius:8px!important;text-align:left;justify-content:flex-start}
 html.dark #tplActions #tplNew{background:#8f1860!important;border-color:#8f1860!important}
-.mku-eb{border-color:#3f3f46!important;background:transparent!important}
-@media (max-width:1280px){.v3-hb span{display:none}}
+/* 7) yinelenen başlık düğmeleri: Yeni tasarım, Tema ve Yardım "⋯" menüsünde (mobilde zaten öyleydi) */
+body:not(.home-open) header #btnNewDesign,body:not(.home-open) header #btnToggleTheme,body:not(.home-open) header #btnHelp{display:none!important}
+#mdiMoreMenu .mo{display:flex!important}
+@media (min-width:900px){#btnStartPresent .hb-l{display:inline!important}}
+/* 8) Düzenle paneli: "Sayfa boyutu" iki kez görünmesin (aşağıdaki bölüm aynı işi yapıyor) */
+#pane-arrange [data-act="go-size"]{display:none!important}
+#pane-arrange .grid:has(>[data-act="go-size"]){grid-template-columns:1fr!important}
+/* 9) Akıllı araçlar: hızlı araç şeritleri kesilmesin */
+#pane-magic .flex.overflow-x-auto,#pane-magic .mdt-chips{flex-wrap:wrap!important;overflow:visible!important}
+/* 10) MAÜ Kurum menüsü tema renklerinde */
+.mku-eb{border:1px solid #3f3f46!important;background:transparent!important;background-image:none!important;color:#e4e4e7!important;box-shadow:none!important}
+.mku-eb:hover{border-color:#8f1860!important;color:#fff!important}
+html:not(.dark) .mku-eb{border-color:#d4d4d8!important;color:#27272a!important}
+html.dark .mku-pop{background:#0c0c0f!important;border-color:#27272a!important;color:#fafafa!important}
+html.dark .mku-pop .mku-sw button,html.dark .mku-pop .mku-fn button{background:#18181b!important;border-color:#27272a!important;color:#e4e4e7!important}
+html.dark .mku-pop .mku-sw button:hover,html.dark .mku-pop .mku-fn button:hover{border-color:#8f1860!important}
+html.dark .mku-pop>button:hover,html.dark .mku-pop .mku-menu>button:hover{background:#18181b!important}
+@media (max-width:880px){.v3-hb span{display:none}}
 /* 5) + Sayfa ekle */
 #v3AddPage{position:fixed;z-index:20;height:38px;border-radius:10px;border:1px dashed #3f3f46;background:#0c0c0f99;color:#a1a1aa;font:500 13px Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(4px)}
 #v3AddPage:hover{border-style:solid;border-color:#8f1860;color:#fafafa;background:#18181b}
 #v3AddPage[hidden]{display:none}
-#v3AddPage.mini{padding:0 14px;border-style:solid;border-color:#27272a;background:#0c0c0fee}
 html:not(.dark) #v3AddPage{background:#ffffffcc;border-color:#d4d4d8;color:#52525b}
 `;
   document.head.appendChild(css);
