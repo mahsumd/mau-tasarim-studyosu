@@ -15,7 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   try {
     const p = await open({ width: 1440, height: 900 });
     ok('modül yüklü', await p.evaluate(() => !!window.madiThemeV3));
-    ok('ana sayfa zinc zemin (#09090b)', await p.evaluate(() => getComputedStyle(document.getElementById('home')).backgroundColor) === 'rgb(9, 9, 11)', await p.evaluate(() => getComputedStyle(document.getElementById('home')).backgroundColor));
+    ok('ana sayfa koyu kabuk + Firefly esintili panel', await p.evaluate(() => document.body.classList.contains('v3-ff') && getComputedStyle(document.getElementById('home')).backgroundColor === 'rgb(10, 10, 11)' && parseFloat(getComputedStyle(document.querySelector('#home main.mn')).borderTopLeftRadius) >= 12), await p.evaluate(() => getComputedStyle(document.getElementById('home')).backgroundColor));
     await edit(p);
     let s = await p.evaluate(() => ({ nosel: document.body.classList.contains('v3-nosel'), bar: getComputedStyle(document.getElementById('contextToolbar')).opacity + '/' + getComputedStyle(document.getElementById('contextToolbar')).pointerEvents, ap: !!document.getElementById('v3AddPage'), rs: !!document.getElementById('v3Rs') }));
     ok('seçim yokken bağlam çubuğu gizli', s.nosel && s.bar === '0/none', JSON.stringify(s));

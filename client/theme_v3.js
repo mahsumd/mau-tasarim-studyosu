@@ -134,6 +134,7 @@
       const pop = document.querySelector('.mku-pop.mku-menu'); if (pop) { pop.style.top = Math.round(r.bottom + 6) + 'px'; pop.style.left = Math.round(Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth))) + 'px'; }
     });
   }
+  try { if (localStorage.getItem('madiFF') !== '0') document.body.classList.add('v3-ff'); } catch (e) { document.body.classList.add('v3-ff'); }
   function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplTools(); kurumItem(); } catch (e) { } }
   setInterval(loop, 160);
   addEventListener('resize', loop); document.addEventListener('scroll', loop, true);
@@ -240,6 +241,45 @@ html:not(.dark) #v3RsM{background:#fff;border-color:#e4e4e7}html:not(.dark) #v3R
 .mdt-chip.on{background:#8f1860!important;border-color:#8f1860!important;color:#fff!important}
 .mdi-launch{background:#8f1860!important;background-image:none!important;border-color:#a8236f!important}
 .mdi-launch:hover{background:#74134e!important}
+/* 12) Firefly esintili ana sayfa kabuğu: siyah çerçeve + içeride yuvarlatılmış çalışma paneli,
+   ortalanmış büyük başlık ve istem kutusu, kurum renklerinde hafif ışık + nokta ızgara, görsel üstü başlıklı kartlar */
+body.v3-ff #home{background:#0a0a0b!important}
+body.v3-ff #home .ht{background:#0a0a0b!important;border-bottom-color:transparent!important;box-shadow:none!important}
+body.v3-ff #home nav#hSb{background:#0a0a0b!important;border-right:0!important}
+body.v3-ff #home main.mn{margin:0 10px 10px 2px;border:1px solid #ffffff10;border-radius:16px;background:#121214!important;padding:0 0 28px!important}
+body.v3-ff #home main.mn>section:not(#hv2Start),body.v3-ff #home main.mn>footer{width:calc(100% - 56px);max-width:1180px;margin-left:auto!important;margin-right:auto!important}
+body.v3-ff #hv2Start{position:relative;margin:0 0 22px!important;border:0!important;border-radius:15px 15px 0 0!important;padding:58px 28px 40px!important;text-align:center;overflow:hidden;
+  background:radial-gradient(55% 85% at 0% 0%,#8f186052,transparent 62%),radial-gradient(50% 80% at 100% 0%,#0b2d6670,transparent 62%),radial-gradient(#ffffff16 1px,transparent 1.2px) 0 0/18px 18px,#121214!important}
+body.v3-ff #hv2Start::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,#121214);pointer-events:none}
+body.v3-ff #hv2Start>*{position:relative;z-index:1}
+body.v3-ff #hv2Start .hv2-hd small{display:block;text-align:center;letter-spacing:.14em}
+body.v3-ff #hv2Start .hv2-hd h1{font-size:clamp(28px,3vw,44px)!important;line-height:1.08!important;font-weight:800!important;letter-spacing:-.025em!important;margin-top:10px!important}
+body.v3-ff #hv2Start .hv2-hd h1 span{color:#a1a1aa!important;font-weight:700}
+body.v3-ff #hv2Start .hv2-ask textarea{min-height:70px!important;line-height:1.45!important;resize:none}
+body.v3-ff #hv2Start .hv2-ask{max-width:780px;margin:26px auto 0!important;background:#1b1b1e!important;border:1px solid #ffffff1c!important;border-radius:18px!important;box-shadow:0 24px 60px #0009!important;text-align:left}
+body.v3-ff #hv2Start .hv2-ex,body.v3-ff #hv2Start .hv2-tools{justify-content:center!important}
+body.v3-ff #hv2Start .hv2-tip{text-align:center}
+body.v3-ff #hv2Start .hv2-fl,body.v3-ff #hv2Start .hv2-fm{max-width:1180px;margin-left:auto!important;margin-right:auto!important;text-align:left}
+body.v3-ff #hv2Start .hv2-fm>button{background:#18181bcc!important;border-color:#ffffff12!important;border-radius:14px!important;backdrop-filter:blur(6px)}
+body.v3-ff #hv2Start .hv2-fm>button:hover{border-color:#8f1860!important;transform:translateY(-2px)}
+/* kategori çipleri: Firefly'daki gibi tek kapsayıcıda bölümlü sekme */
+body.v3-ff #hCh{display:inline-flex!important;flex-wrap:wrap;gap:4px!important;padding:6px!important;border:1px solid #ffffff10;border-radius:16px;background:#ffffff08}
+body.v3-ff #hCh>button{border-color:transparent!important;background:transparent!important;border-radius:11px!important}
+body.v3-ff #hCh>button.on{background:#ffffff12!important;border-color:#ffffff24!important;color:#fafafa!important}
+body.v3-ff #hTpl>.sh h2,body.v3-ff #hPrj>.sh h2,body.v3-ff #home main.mn>section>.sh h2{font-size:26px!important;font-weight:800!important;letter-spacing:-.02em}
+/* şablon kartları: yuvarlak, çerçevesiz döşeme; afiş metniyle karışmasın diye başlık görselin altında */
+body.v3-ff #hTg .tc{overflow:hidden;border-radius:14px!important;border:1px solid #ffffff10!important;background:#18181b!important;padding:0 0 10px!important}
+body.v3-ff #hTg .tc .im{border-radius:0!important;margin:0 0 10px!important;transition:transform .35s ease}
+body.v3-ff #hTg .tc .mt{padding:0 12px!important}
+body.v3-ff #hTg .tc:hover{border-color:#ffffff30!important}
+body.v3-ff #hTg .tc:hover .im{transform:scale(1.03)}
+body.v3-ff #hPg .pc,body.v3-ff #hPg>button,body.v3-ff #hPg>div{border-radius:14px!important}
+@media (max-width:760px){body.v3-ff #hv2Start .hv2-ex,body.v3-ff #hv2Start .hv2-tools{justify-content:flex-start!important}body.v3-ff #home main.mn{margin:0;border-radius:0;border:0}body.v3-ff #hv2Start{padding:36px 16px 28px!important;border-radius:0!important}body.v3-ff #home main.mn>section:not(#hv2Start),body.v3-ff #home main.mn>footer{width:calc(100% - 24px)}}
+html:not(.dark) body.v3-ff #home,html:not(.dark) body.v3-ff #home .ht,html:not(.dark) body.v3-ff #home nav#hSb{background:#f4f4f5!important}
+html:not(.dark) body.v3-ff #home main.mn{background:#fff!important;border-color:#e4e4e7}
+html:not(.dark) body.v3-ff #hv2Start{background:radial-gradient(55% 85% at 0% 0%,#8f186024,transparent 62%),radial-gradient(50% 80% at 100% 0%,#0b2d6624,transparent 62%),radial-gradient(#00000012 1px,transparent 1.2px) 0 0/18px 18px,#fff!important}
+html:not(.dark) body.v3-ff #hv2Start::after{background:linear-gradient(transparent,#fff)}
+html:not(.dark) body.v3-ff #hv2Start .hv2-ask{background:#fff!important;border-color:#e4e4e7!important;box-shadow:0 18px 50px #0000001a!important}
 /* 4) şablon paneli: araçlar tek açılır kutuda (Boş tasarım, şablon kaydet/güncelle, numaralar, yedek) */
 #v3TplTools{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 12px;border:1px solid #27272a;border-radius:9px;background:transparent;color:#a1a1aa;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer}
 #v3TplTools:hover{color:#fafafa;border-color:#3f3f46}#v3TplTools[aria-expanded=true] em{transform:rotate(180deg)}#v3TplTools em{font-style:normal;transition:transform .15s}
