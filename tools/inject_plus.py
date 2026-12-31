@@ -2,7 +2,7 @@
 import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 p = root / 'public' / 'index.html'; s = p.read_text(encoding='utf-8')
-for sid, fn in [('madiCanvaPlus', 'canva_plus.js'), ('madiHomeV2Js', 'home_v2.js'), ('madiThemeV3Js', 'theme_v3.js'), ('madiAdminPlusJs', 'admin_plus.js')]:
+for sid, fn in [('madiCanvaPlus', 'canva_plus.js'), ('madiHomeV2Js', 'home_v2.js'), ('madiThemeV3Js', 'theme_v3.js'), ('madiAdminPlusJs', 'admin_plus.js'), ('madiTplProJs', 'templates_pro.js')]:
     js = (root / 'client' / fn).read_text(encoding='utf-8')
     assert '</script' not in js
     s = re.sub(r'<script id="' + sid + r'">.*?</script>\n', '', s, flags=re.S)

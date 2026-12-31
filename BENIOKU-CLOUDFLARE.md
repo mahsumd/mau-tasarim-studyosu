@@ -189,3 +189,8 @@ Test: `node tools/test_plus_ui.js` (Playwright + Chrome, sahte yapay zekâ ile).
 - **Yönetim Konsolu › Özellikler**: 11 modül üyeler için açılıp kapatılır (yapay zekâ, çeviri, görsel yükleme, kişisel şablon sunucuda da engellenir).
 - **Tasarımlar**: "Düzenle" ile üyenin tasarımını editörde açıp **sahibinin hesabına kaydetme**, "Devret" ile başka üyeye devretme ya da kopyasını verme (işlem kaydına yazılır).
 - Dosyalar: `client/admin_plus.js` (yeni), `client/canva_plus.js`, `client/theme_v3.js`, `src/worker.js`, `tools/devshim.mjs`. Testler: `tools/test_ai2_cf.js`, `tools/test_admin_ai_ui.js`. Sürüm 1.5.0-mau.
+
+## 1.6 — MAÜ Premium şablonlar
+- `client/templates_pro.js`: özgün şablon motoru (9 biçim, 18 yerleşim, 6 kurum paleti, Selçuklu yıldızı deseni, hilal, çerçeve, otomatik metin sığdırma ve dikey ortalama) ve 53 Türkçe, kuruma özel şablon (10 kategori: konferans, söyleşi, duyuru, özel gün/kandil, mezuniyet/tören, sunum, sosyal medya, belge/sertifika, kart/davetiye, web/video).
+- Fotoğraflar FLUX.2 [dev] ile özgün üretilir ve ortak stok görsellere `tp:<anahtar>` adıyla kaydedilir (bir kez). Yönetim Konsolu › Kurum & Marka › "Premium şablonları yayınla / güncelle" hepsini kurumsal şablon olarak yayınlar; tekrar çalıştırmak günceller.
+- Galeri: ana sayfada "MAÜ Premium Şablonlar" (gerçek oranlı döşeme, kategori/biçim filtresi, arama), editörün Şablonlar panelinde "MAÜ Premium" bölümü. Test: `tools/test_tplpro_ui.js`.
