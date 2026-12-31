@@ -135,7 +135,15 @@
     });
   }
   try { if (localStorage.getItem('madiFF') !== '0') document.body.classList.add('v3-ff'); } catch (e) { document.body.classList.add('v3-ff'); }
-  function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplTools(); kurumItem(); } catch (e) { } }
+  /* başlık: sağ öğeleri tek grupta topla; ad ile rol aynıysa rolü gizle */
+  function headerTidy() {
+    const h = document.querySelector('#home .ht'); if (!h) return;
+    const help = $id('hHelp'), hu = h.querySelector('.hu');
+    if (help && !help.dataset.v3) { help.dataset.v3 = '1'; help.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.2a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.4-2.6 3.9"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg>'; if (!help.getAttribute('aria-label')) help.setAttribute('aria-label', 'Yardım ve kısayollar'); }
+    if (help && hu && !h.querySelector('.v3-hr')) { const g = document.createElement('div'); g.className = 'v3-hr'; h.appendChild(g); g.appendChild(help); g.appendChild(hu); }
+    if (hu) { const b = hu.querySelector('b'), s = hu.querySelector('small'); const same = !!(b && s && b.textContent.trim() === s.textContent.trim()); if (hu.classList.contains('v3-same') !== same) hu.classList.toggle('v3-same', same); }
+  }
+  function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplTools(); kurumItem(); headerTidy(); } catch (e) { } }
   setInterval(loop, 160);
   addEventListener('resize', loop); document.addEventListener('scroll', loop, true);
 
@@ -280,6 +288,45 @@ html:not(.dark) body.v3-ff #home main.mn{background:#fff!important;border-color:
 html:not(.dark) body.v3-ff #hv2Start{background:radial-gradient(55% 85% at 0% 0%,#8f186024,transparent 62%),radial-gradient(50% 80% at 100% 0%,#0b2d6624,transparent 62%),radial-gradient(#00000012 1px,transparent 1.2px) 0 0/18px 18px,#fff!important}
 html:not(.dark) body.v3-ff #hv2Start::after{background:linear-gradient(transparent,#fff)}
 html:not(.dark) body.v3-ff #hv2Start .hv2-ask{background:#fff!important;border-color:#e4e4e7!important;box-shadow:0 18px 50px #0000001a!important}
+/* 13) Üst başlık (ana sayfa): logo sol menü hizasında, arama ortada, sağda yalın simge + profil */
+body.v3-ff #home .ht{display:grid!important;grid-template-columns:232px minmax(0,1fr) auto;gap:16px!important;height:60px!important;padding:0 14px 0 18px!important;align-items:center}
+body.v3-ff #home .ht .lg{gap:10px!important;min-width:0}
+body.v3-ff #home .ht .lg img{height:26px!important;width:auto!important}
+body.v3-ff #home .ht .lg .bn b{font-size:14px!important;font-weight:700!important;letter-spacing:-.01em;color:#fafafa!important;white-space:nowrap}
+body.v3-ff #home .ht .lg .bn span{font-size:11px!important;color:#71717a!important;white-space:nowrap}
+body.v3-ff #home .ht .hs{justify-self:center;width:100%;max-width:560px!important;margin:0!important;position:relative}
+body.v3-ff #home .ht .hs input{height:38px!important;border-radius:12px!important;background:#ffffff0a!important;border:1px solid #ffffff14!important;color:#fafafa!important;font-size:13.5px!important;padding-left:40px!important;transition:border-color .15s,background .15s,box-shadow .15s}
+body.v3-ff #home .ht .hs input::placeholder{color:#71717a!important}
+body.v3-ff #home .ht .hs input:hover{background:#ffffff0f!important}
+body.v3-ff #home .ht .hs input:focus{outline:0!important;background:#18181b!important;border-color:#8f1860!important;box-shadow:0 0 0 3px #8f186040!important}
+body.v3-ff #home .ht .hs svg{color:#71717a!important;opacity:1}
+body.v3-ff #home .ht .hs kbd{background:transparent!important;border:1px solid #ffffff1f!important;color:#a1a1aa!important;border-radius:6px!important;font:500 10.5px Inter,system-ui,sans-serif!important;padding:2px 6px!important}
+body.v3-ff #home .ht .v3-hr{display:flex;align-items:center;gap:6px;justify-self:end}
+body.v3-ff #home .ht #hHelp{width:36px!important;height:36px!important;border-radius:10px!important;border:0!important;background:transparent!important;color:#a1a1aa!important;font-weight:600!important;display:grid;place-items:center}
+body.v3-ff #home .ht #hHelp:hover{background:#ffffff0f!important;color:#fafafa!important}
+body.v3-ff #home .ht .hu{gap:9px!important;padding:4px 10px 4px 4px!important;border-radius:999px!important;border:1px solid transparent!important;background:transparent!important;cursor:pointer;transition:background .15s,border-color .15s}
+body.v3-ff #home .ht .hu:hover{background:#ffffff0a!important;border-color:#ffffff14!important}
+body.v3-ff #home .ht .hu .av{width:32px!important;height:32px!important;font-size:12.5px!important;background:#8f1860!important;box-shadow:0 0 0 2px #0a0a0b,0 0 0 3px #8f186080}
+body.v3-ff #home .ht .hu b{font-size:13px!important;font-weight:600!important;color:#fafafa!important;line-height:1.2}
+body.v3-ff #home .ht .hu small{font-size:11px!important;color:#71717a!important}
+body.v3-ff #home .ht .hu.v3-same small{display:none!important}
+@media (max-width:1100px){body.v3-ff #home .ht{grid-template-columns:auto minmax(0,1fr) auto}body.v3-ff #home .ht .lg .bn span{display:none}}
+@media (max-width:760px){body.v3-ff #home .ht{grid-template-columns:auto 1fr;height:auto!important;padding:10px 12px!important;row-gap:10px}body.v3-ff #home .ht .hs{grid-column:1/-1;grid-row:2;max-width:none!important}body.v3-ff #home .ht .v3-hr{grid-column:2;grid-row:1}body.v3-ff #home .ht .hu div{display:none}body.v3-ff #home .ht .hu{padding:2px!important}}
+html:not(.dark) body.v3-ff #home .ht .hs input{background:#f4f4f5!important;border-color:#e4e4e7!important;color:#18181b!important}
+html:not(.dark) body.v3-ff #home .ht .lg .bn b,html:not(.dark) body.v3-ff #home .ht .hu b{color:#18181b!important}
+/* 14) Editör üst çubuğu: aynı siyah kabuk, ince ayırıcı, yalın düğmeler */
+body.v3-ff:not(.home-open) header.h-14{background:#0a0a0b!important;border-bottom:1px solid #ffffff0d!important;box-shadow:none!important}
+body.v3-ff:not(.home-open) header.h-14 #btnUndo,body.v3-ff:not(.home-open) header.h-14 #btnRedo,body.v3-ff:not(.home-open) header.h-14 #mdiMoreBtn{border-radius:10px!important;border:0!important;background:transparent!important}
+body.v3-ff:not(.home-open) header.h-14 #btnUndo:hover,body.v3-ff:not(.home-open) header.h-14 #btnRedo:hover,body.v3-ff:not(.home-open) header.h-14 #mdiMoreBtn:hover{background:#ffffff0f!important}
+body.v3-ff:not(.home-open) header.h-14 #v3Rs{border-color:#ffffff14!important;background:#ffffff08!important;border-radius:10px!important}
+body.v3-ff:not(.home-open) header.h-14 #btnExportMenu{border-radius:10px!important;box-shadow:none!important}
+body.v3-ff:not(.home-open) header.h-14 #btnHome{width:36px;height:36px;justify-content:center;padding:0!important;border-radius:10px!important;background:transparent!important;border:0!important;color:#a1a1aa!important}
+body.v3-ff:not(.home-open) header.h-14 #btnHome:hover{background:#ffffff0f!important;color:#fafafa!important}
+body.v3-ff:not(.home-open) header.h-14 #btnHome .hb-l{display:none!important}
+body.v3-ff:not(.home-open) header.h-14 .font-bold.text-lg>span{display:none!important}
+body.v3-ff:not(.home-open) header.h-14 .font-bold.text-lg>img{height:24px!important}
+body.v3-ff:not(.home-open) header.h-14 #projectTitleInput{font-size:14px!important;font-weight:600!important;color:#fafafa!important;border-radius:8px!important}
+body.v3-ff:not(.home-open) header.h-14 #saveStatus{color:#71717a!important;font-weight:500!important}
 /* 4) şablon paneli: araçlar tek açılır kutuda (Boş tasarım, şablon kaydet/güncelle, numaralar, yedek) */
 #v3TplTools{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 12px;border:1px solid #27272a;border-radius:9px;background:transparent;color:#a1a1aa;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer}
 #v3TplTools:hover{color:#fafafa;border-color:#3f3f46}#v3TplTools[aria-expanded=true] em{transform:rotate(180deg)}#v3TplTools em{font-style:normal;transition:transform .15s}
