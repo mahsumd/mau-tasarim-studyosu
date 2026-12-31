@@ -1,0 +1,30 @@
+// MADi — Cloudflare Workers yapılandırması. Ayrıntılı kurulum: BENIOKU-CLOUDFLARE.md
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "madi",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  // Uygulama dosyaları (index.html, pdf.html, lib/…). Her istek önce Worker'a gelir: /pdf giriş ister, /lib yalnız izinli dosyalar.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  // Veritabanı: "npx wrangler d1 create madi" komutunun verdiği database_id'yi buraya yazın.
+  "d1_databases": [{ "binding": "DB", "database_name": "madi", "database_id": "9ab5a211-909e-4fd8-9ade-55284af20b95", "migrations_dir": "migrations" }],
+  // Tasarım gövdeleri, şablon düzenlemeleri ve stok görseller: "npx wrangler r2 bucket create madi-dosyalar"
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "madi-dosyalar" }],
+  // Cloudflare Workers AI (ücretsiz plan: günde 10 000 Neuron). Ayarlar: Yönetim Konsolu › Kurum & Marka › Yapay zekâ
+  "ai": { "binding": "AI" },
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
+  // Günlük temizlik (UTC 03:17): süresi dolmuş oturumlar, sıfırlama bağlantıları, hız sınırı kayıtları
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "ADMIN_EMAIL": "mahsumd@gmail.com",
+    "ALLOW_SIGNUP": "true",
+    // Kuruma özel sürüm: yalnızca bu uzantılı e-postalar üye olabilir (alt alan adları dahil, örn. @ogr.artuklu.edu.tr).
+    // Kurum adı, logo, renk paleti, yazı tipleri ve istisna e-postalar Yönetim Konsolu › Kurum & Marka bölümünden değiştirilir.
+    "ALLOWED_DOMAINS": "artuklu.edu.tr",
+    "USER_QUOTA_MB": "300"
+    // İsteğe bağlı: "BASE_URL", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_FROM", "SMTP_TLS", "TRANSLATE_URL"
+    // Gizli değerler "npx wrangler secret put AD" ile girilir: SMTP_PASS, TRANSLATE_KEY, isteğe bağlı ADMIN_PASSWORD
+    // İlk yönetici: hiç yönetici yokken ADMIN_EMAIL adresiyle siteye KAYIT OLAN hesap yönetici olur (şifreyi kendiniz seçersiniz).
+  }
+}

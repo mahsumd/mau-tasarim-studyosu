@@ -1,0 +1,240 @@
+/* ===================== 17) Tasarım dili 3.0 (shadcn/ui esinli) + editör kolaylıkları =====================
+   Referans: GitHub'da en çok yıldız alan arayüz tasarım sistemi shadcn/ui (MIT). Kod kopyalanmadı; tasarım dili uyarlandı:
+   nötr çinko tonları, 1 px ince çizgiler, gradyansız düz düğmeler, tutarlı 10–12 px köşe, rengi yalnız vurguda kullanma.
+   MAÜ moru (#8f1860) birincil vurgu rengi olarak korunur. Yalnızca koyu tema yeniden renklendirilir; açık tema olduğu gibi kalır.
+   Canva'dan uyarlanan editör kolaylıkları:
+   1) Bağlamsal araç çubuğu yalnızca seçim varken, tuvalin üstünde yüzer (boşken yer kaplamaz).
+   2) Seçilen öğenin altında hızlı işlem şeridi: çoğalt, kilitle, sil + metinde "Yapay zekâ", fotoğrafta "Arka plan".
+   3) Üst çubukta "Yeniden boyutlandır ▾": yeni ölçü, çok dilli afiş, toplu üretim, tüm biçimlerde dışa aktarma.
+   4) Şablon panelinin üstündeki büyük kutu tek satıra iner.
+   5) Sayfanın altında geniş "+ Sayfa ekle" düğmesi.
+   Kapatmak için: localStorage.setItem('madiThemeV3','0') */
+(function () {
+  'use strict';
+  if (window.madiThemeV3) return;
+  let off = false; try { off = localStorage.getItem('madiThemeV3') === '0'; } catch (e) { }
+  if (off) return;
+  const $ = s => document.querySelector(s), $id = id => document.getElementById(id);
+  const P = () => window.madiPlus || {};
+  const say = m => { try { toast(m); } catch (e) { } };
+  const S = () => (typeof state !== 'undefined' ? state : null);
+  const sel = () => { const st = S(); return st && st.selectedId ? (st.elements || []).find(e => e.id === st.selectedId) : null; };
+  const inEditor = () => !document.body.classList.contains('home-open');
+  const dock = id => { const b = document.querySelector('#dockNav [data-tab="' + id + '"]'); if (!b) return false; try { b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) { b.click(); } return true; };
+
+  /* ---------- 2) hızlı işlem şeridi ---------- */
+  const qa = document.createElement('div'); qa.id = 'v3Qa'; qa.setAttribute('role', 'toolbar'); qa.setAttribute('aria-label', 'Hızlı işlemler'); qa.hidden = true;
+  const sv = d => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = { dup: sv('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'), lock: sv('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'), unlock: sv('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'), del: sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'), ai: sv('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'), cut: sv('<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.6 8.6L20 20M8.6 15.4L20 4"/>') };
+  document.body.appendChild(qa);
+  function drawQa() {
+    const e = sel(), box = $id('selectionBox');
+    const editing = document.activeElement && document.activeElement.isContentEditable;
+    const r = box && getComputedStyle(box).display !== 'none' ? box.getBoundingClientRect() : null;
+    if (!e || !r || r.width < 4 || editing || !inEditor() || document.querySelector('.mpl-md,.mdt-ai,#mdAdm') || window.__v3Drag) { qa.hidden = true; return; }
+    const kind = e.type === 'text' ? 'text' : (e.type === 'photo' || e.type === 'image') && e.src ? 'img' : '';
+    const sig = e.id + '|' + kind + '|' + !!e.locked;
+    if (qa.dataset.sig !== sig) {
+      qa.dataset.sig = sig;
+      qa.innerHTML = (kind === 'text' ? `<button type="button" data-q="ai" class="acc">${IC.ai}Yapay zekâ</button><i></i>` : kind === 'img' ? `<button type="button" data-q="bg" class="acc">${IC.cut}Arka plan</button><i></i>` : '')
+        + `<button type="button" data-q="dup" title="Çoğalt (Ctrl+D)" aria-label="Çoğalt">${IC.dup}</button><button type="button" data-q="lock" title="${e.locked ? 'Kilidi aç' : 'Kilitle'}" aria-label="${e.locked ? 'Kilidi aç' : 'Kilitle'}" class="${e.locked ? 'on' : ''}">${e.locked ? IC.lock : IC.unlock}</button><button type="button" data-q="del" title="Sil (Delete)" aria-label="Sil" class="dg">${IC.del}</button>`;
+    }
+    qa.hidden = false;
+    const w = qa.offsetWidth || 200, h = qa.offsetHeight || 36;
+    let top = r.bottom + 12; if (top + h > innerHeight - 70) top = Math.max(70, r.top - h - 12);
+    const left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+    qa.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
+  }
+  qa.addEventListener('mousedown', e => e.preventDefault());
+  qa.addEventListener('click', e => {
+    const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q, el = sel(); if (!el) return;
+    if (k === 'dup') { const d = $id('btnDuplicate'); d ? d.click() : say('Çoğaltılamadı'); }
+    else if (k === 'del') { const d = $id('btnDeleteItem'); d ? d.click() : say('Silinemedi'); }
+    else if (k === 'lock') { el.locked = !el.locked; try { renderAllElements(); renderLayersList(); updateContextToolbar(); recordState(); } catch (z) { } say(el.locked ? 'Kilitlendi 🔒' : 'Kilit açıldı'); qa.dataset.sig = ''; }
+    else if (k === 'ai') P().textDialog ? P().textDialog() : say('Yapay zekâ yüklenmedi');
+    else if (k === 'bg') P().smartRemoveBg ? P().smartRemoveBg() : say('Araç yüklenmedi');
+    setTimeout(drawQa, 60);
+  });
+  document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#canvasObjects,#selectionBox')) window.__v3Drag = true; }, true);
+  document.addEventListener('pointerup', () => { window.__v3Drag = false; setTimeout(drawQa, 30); }, true);
+
+  /* ---------- 1) yüzen bağlamsal çubuk ---------- */
+  function ctxBar() {
+    const c = $id('contextToolbar'), vp = $id('canvasViewport'); if (!c || !vp) return;
+    document.body.classList.add('v3-float');
+    const none = !!(sel() == null && !(S() && S().multiSel && S().multiSel.length));
+    const ns = $id('noSelectionText'); const empty = ns ? !ns.classList.contains('hidden') && getComputedStyle(ns).display !== 'none' : none;
+    document.body.classList.toggle('v3-nosel', empty);
+    const r = vp.getBoundingClientRect();
+    c.style.setProperty('--v3l', Math.round(r.left + 12) + 'px'); c.style.setProperty('--v3w', Math.max(320, Math.round(r.width - 24)) + 'px'); c.style.setProperty('--v3t', Math.round(r.top + 10) + 'px');
+  }
+
+  /* ---------- 3) Yeniden boyutlandır menüsü ---------- */
+  function resizeMenu() {
+    if ($id('v3Rs')) return; const ref = $id('mkuBtn') || $id('btnToggleTheme'); if (!ref) return;
+    const b = document.createElement('button'); b.id = 'v3Rs'; b.type = 'button'; b.className = 'v3-hb'; b.innerHTML = `${sv('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>')}<span>Yeniden boyutlandır</span><em aria-hidden="true">▾</em>`;
+    b.setAttribute('aria-haspopup', 'menu'); b.title = 'Yeniden boyutlandır, çevir, toplu üret'; ref.parentNode.insertBefore(b, ref);
+    b.onclick = e => {
+      e.stopPropagation(); let m = $id('v3RsM'); if (m) { m.remove(); return; }
+      m = document.createElement('div'); m.id = 'v3RsM'; m.setAttribute('role', 'menu');
+      const it = [['size', 'Yeni ölçüye uyarla', 'Instagram, hikâye, A4, sunum… öğeler oranla yeniden yerleşir'], ['tr', 'Çok dilli afiş', 'Tasarımı İngilizce, Arapça, Kürtçe… yeni sayfaya çevir'], ['bulk', 'Toplu üretim', 'Excel/CSV listesinden kişiye özel çıktılar'], ['all', 'Tüm biçimlerde indir', 'Seçtiğiniz ölçülerin hepsini tek ZIP olarak']];
+      m.innerHTML = it.map(([k, t, s]) => `<button type="button" role="menuitem" data-r="${k}"><b>${t}</b><small>${s}</small></button>`).join('');
+      document.body.appendChild(m); const r = b.getBoundingClientRect(); m.style.left = Math.min(innerWidth - 330, r.left) + 'px'; m.style.top = (r.bottom + 6) + 'px';
+      const close = ev => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('mousedown', close, true); } }; setTimeout(() => document.addEventListener('mousedown', close, true), 0);
+      m.onclick = ev => {
+        const x = ev.target.closest('[data-r]'); if (!x) return; m.remove(); document.removeEventListener('mousedown', close, true);
+        const k = x.dataset.r;
+        if (k === 'size' || k === 'all') { if (!dock('size')) say('Boyut paneli bulunamadı'); else if (k === 'all') setTimeout(() => { const t = $id('btnBatch'); if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300); }
+        else if (k === 'tr') { try { translatePosterToNewPage('en'); } catch (z) { say('Çeviri açılamadı'); } }
+        else if (k === 'bulk') P().bulkDialog ? P().bulkDialog() : say('Yükleniyor…');
+      };
+    };
+  }
+
+  /* ---------- 5) + Sayfa ekle ---------- */
+  const ap = document.createElement('button'); ap.id = 'v3AddPage'; ap.type = 'button'; ap.hidden = true; ap.innerHTML = '<span aria-hidden="true">＋</span> Sayfa ekle';
+  document.body.appendChild(ap);
+  ap.onclick = () => { try { addPage(false); } catch (e) { say('Sayfa eklenemedi'); } };
+  function drawAp() {
+    const pc = $id('posterCanvas'), vp = $id('canvasViewport');
+    if (!pc || !vp || !inEditor() || typeof addPage !== 'function') { ap.hidden = true; return; }
+    const r = pc.getBoundingClientRect(), v = vp.getBoundingClientRect();
+    const top = r.bottom + 14;
+    const pb = $id('pageBar'), pr = pb && getComputedStyle(pb).display !== 'none' ? pb.getBoundingClientRect() : null;
+    if (r.width < 80 || top + 40 > v.bottom - 54 || top < v.top) {
+      // sayfanın altında yer yoksa sayfa çubuğunun yanına geçer
+      if (!pr || pr.width < 10 || innerWidth < 700) { ap.hidden = true; return; }
+      ap.hidden = false; ap.classList.add('mini'); ap.style.left = Math.round(pr.right + 8) + 'px'; ap.style.top = Math.round(pr.top + (pr.height - 38) / 2) + 'px'; ap.style.width = 'auto'; return;
+    }
+    ap.hidden = false; ap.classList.remove('mini'); ap.style.left = Math.round(r.left) + 'px'; ap.style.top = Math.round(top) + 'px'; ap.style.width = Math.round(r.width) + 'px';
+  }
+
+  function tplLabels() {
+    const a = $id('tplBlank'), n = $id('tplNew');
+    if (a && !a.dataset.v3) { a.dataset.v3 = '1'; a.title = a.textContent.trim(); a.textContent = '＋ Boş tasarım'; }
+    if (n && !n.dataset.v3) { n.dataset.v3 = '1'; n.title = n.textContent.trim(); n.textContent = '＋ Şablon olarak kaydet'; }
+  }
+  function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplLabels(); } catch (e) { } }
+  setInterval(loop, 160);
+  addEventListener('resize', loop); document.addEventListener('scroll', loop, true);
+
+  /* ---------- stil ---------- */
+  const css = document.createElement('style'); css.id = 'madiThemeV3Css'; css.textContent = `
+/* --- ana sayfa: çinko tonları --- */
+#home{--b:#27272a!important;--p:#0f0f12!important;--m:#a1a1aa!important;background:#09090b!important;color:#fafafa!important}
+#home .ht{background:#09090bf2!important;backdrop-filter:blur(8px);border-bottom:1px solid #27272a!important}
+#home .hs input{background:#18181b!important;border-color:#27272a!important;border-radius:10px!important;color:#fafafa}
+#home .hs input:focus{border-color:#8f1860!important;box-shadow:0 0 0 3px #8f186033}
+#home .av{background:#8f1860!important}
+#home .sb{border-right:1px solid #27272a!important}
+#home .sb button{color:#d4d4d8!important;border-radius:8px!important;padding:8px 12px!important}
+#home .sb button:hover{background:#18181b!important;color:#fafafa!important}
+#home .sb button.on{background:#18181b!important;color:#fafafa!important;box-shadow:inset 2px 0 0 #8f1860}
+#home .sb svg{color:#a1a1aa}#home .sb button.on svg{color:#e5a5cb}
+#home .nw{background:#8f186026!important;color:#e5a5cb!important}
+#home .st{background:#0f0f12!important;border-color:#27272a!important}#home .st b{background:#8f1860!important}
+#home .ch button{border-color:#27272a!important;color:#d4d4d8!important;background:transparent}
+#home .ch button:hover{background:#18181b!important}
+#home .ch button.on{background:#fafafa!important;border-color:#fafafa!important;color:#09090b!important}
+#home .tc,#home .pj,#home .pc{border-color:#27272a!important;background:#0f0f12!important;border-radius:12px!important}
+#home .tc:hover,#home .pj:hover,#home .pc:hover{border-color:#3f3f46!important;transform:translateY(-2px)}
+#home #hTg .tc .im{background-color:#18181b!important}
+#home .sh h2{font-size:16px!important;font-weight:600!important;letter-spacing:-.01em}
+#home .sh a{color:#a1a1aa!important}#home .sh a:hover{color:#fafafa!important}
+#home .mt b,#home .tc .mt{color:#fafafa}#home .tc small,#home .mu{color:#a1a1aa!important}
+#home .hmc{background:#0c0c0f!important;border-color:#27272a!important}
+#home .bp{background:#8f1860!important;box-shadow:none!important}
+#hv2Nav{background:#09090bf5!important;border-top-color:#27272a!important}#hv2Nav .nw span{background:#8f1860!important;box-shadow:none!important}
+/* başlangıç alanı */
+.hv2-start{background:#0c0c0f!important;border:1px solid #27272a!important;border-radius:16px!important}
+.hv2-start::after{opacity:.09!important}
+.hv2-hd small{color:#a1a1aa!important;letter-spacing:.12em!important}
+.hv2-hd h1{font-weight:650!important;letter-spacing:-.025em!important}.hv2-hd h1 span{color:#a1a1aa!important}
+.hv2-ask{background:#09090b!important;border:1px solid #3f3f46!important;border-radius:14px!important;box-shadow:0 1px 2px #0006!important}
+.hv2-ask:focus-within{border-color:#8f1860!important;box-shadow:0 0 0 3px #8f18602e!important}
+.hv2-sp{color:#d878b2!important}.hv2-ask textarea::placeholder{color:#71717a!important}
+.hv2-ask select{background:#18181b!important;border-color:#27272a!important;border-radius:9px!important;color:#e4e4e7!important}
+.hv2-go{background:#8f1860!important;border-radius:9px!important}.hv2-go:hover{background:#74134e!important;filter:none!important}
+.hv2-tip,.hv2-ex>span,.hv2-tools>span{color:#71717a!important}.hv2-ai{color:#e5a5cb!important}
+.hv2-ex button,.hv2-tools button{border-color:#27272a!important;background:transparent!important;color:#d4d4d8!important;border-radius:8px!important}
+.hv2-ex button:hover,.hv2-tools button:hover{background:#18181b!important;border-color:#3f3f46!important;color:#fafafa!important}
+.hv2-tools button svg{color:#a1a1aa}
+.hv2-fl h2{font-weight:600!important;color:#fafafa!important}.hv2-lk{color:#a1a1aa!important}.hv2-lk:hover{color:#fafafa!important}
+.hv2-fm button{background:transparent!important;border-color:#27272a!important;border-radius:12px!important}
+.hv2-fm button:hover{background:#18181b!important;border-color:#3f3f46!important}
+.hv2-fm i:not(.ic){border-color:#52525b!important;background:linear-gradient(#a1a1aa,#a1a1aa) 50% 20%/56% 8% no-repeat,linear-gradient(#52525b,#52525b) 50% 34%/40% 5% no-repeat,linear-gradient(#8f186066,#8f186066) 50% 72%/72% 36% no-repeat,#18181b!important}
+.hv2-fm button:hover i:not(.ic){border-color:#d878b2!important}
+.hv2-fm i.ic{color:#a1a1aa!important}.hv2-fm small{color:#71717a!important}
+.hv2-day{background:#0c0c0f!important;border:1px solid #27272a!important;border-radius:14px!important}
+.hv2-dd{background:#18181b!important;color:#fbbf24!important;border:1px solid #27272a}.hv2-dm small{color:#fbbf24!important}
+.hv2-dp{background:#fafafa!important;color:#09090b!important;border-radius:8px!important}.hv2-dp:hover{background:#e4e4e7!important}
+.hv2-dx{color:#71717a!important}.hv2-dx>button:not(.hv2-lk){border-color:#27272a!important;background:transparent!important;color:#d4d4d8!important;border-radius:8px!important}
+.hv2-pe{border-color:#27272a!important;background:transparent!important;color:#a1a1aa!important}
+.hv2-pb,.hv2-more{background:#fafafa!important;color:#09090b!important;border:0!important;border-radius:8px!important}.hv2-pb:hover,.hv2-more:hover{background:#e4e4e7!important}
+#home #hSb .hv2-sg{color:#71717a!important}
+#hSb #btnLite{background:transparent!important;border-color:#27272a!important;color:#a1a1aa!important;border-radius:8px!important}
+#hv2Foot{border-top-color:#27272a!important;color:#71717a!important}#hv2Foot kbd{border-color:#3f3f46!important;color:#a1a1aa!important}#hv2Foot button{color:#d4d4d8!important}
+/* --- Canva+ pencereleri --- */
+.mpl-md{background:#000000b3!important;backdrop-filter:blur(2px)}
+.mpl-mc{background:#0c0c0f!important;border:1px solid #27272a!important;border-radius:14px!important;box-shadow:0 24px 64px #000c!important}
+.mpl-h,.mpl-f{background:#0c0c0f!important;border-color:#27272a!important}.mpl-h small{color:#a1a1aa!important}
+.mpl-md button:not(.p):not([data-i]),.mpl-file{background:transparent!important;border-color:#27272a!important;border-radius:8px!important;color:#e4e4e7!important}
+.mpl-md button:not(.p):not([data-i]):hover{background:#18181b!important}
+.mpl-md .p{background:#8f1860!important;border-radius:8px!important}
+.mpl-md textarea,.mpl-md select,.mpl-md input:not([type=checkbox]):not([type=radio]){background:#09090b!important;border-color:#27272a!important;border-radius:8px!important}
+.mpl-day,.mpl-it,.mpl-au{background:#111113!important;border:1px solid #1f1f23}.mpl-cl button.on,.mpl-cl button:hover{background:#18181b!important}
+.mpl-hint{color:#71717a!important}
+/* --- editör: koyu temada çinko tonları --- */
+html.dark{--mdu-bg:#0c0c0f;--mdu-bd:#27272a;--mdu-hov:#18181b;--mdu-mute:#a1a1aa;--mdu-acc:#c13087}
+html.dark .dark\\:bg-canva-panel{background-color:#09090b!important}
+html.dark .dark\\:bg-canva-surface{background-color:#0f0f12!important}
+html.dark .dark\\:bg-canva-darker,html.dark body.dark\\:bg-canva-darker{background-color:#0a0a0c!important}
+html.dark .dark\\:border-canva-border{border-color:#27272a!important}
+html.dark .dark\\:bg-canva-border{background-color:#27272a!important}
+html.dark .dark\\:hover\\:bg-canva-surface:hover,html.dark .dark\\:hover\\:bg-canva-panel:hover{background-color:#18181b!important}
+html.dark .bg-gradient-to-r.from-purple-600,html.dark .bg-gradient-to-r.from-purple-500{background:#8f1860!important}
+html.dark #pageBar{background:#0c0c0fe6!important;border:1px solid #27272a}
+html.dark footer.absolute.bottom-4{background:#0c0c0fe6!important}
+/* 1) yüzen bağlamsal çubuk */
+body.v3-float #contextToolbar{position:fixed!important;left:var(--v3l);top:var(--v3t);max-width:var(--v3w);width:max-content!important;height:46px!important;padding:0 8px!important;border:1px solid #27272a!important;border-radius:12px!important;box-shadow:0 10px 30px #0008;z-index:45!important;transition:opacity .15s,transform .15s;gap:10px}
+html:not(.dark) body.v3-float #contextToolbar{border-color:#e4e4e7!important;box-shadow:0 10px 30px #0f172a1f}
+body.v3-float.v3-nosel #contextToolbar{opacity:0;pointer-events:none;transform:translateY(-6px)}
+body.v3-float #contextToolbar #universalItemControls{margin-left:14px}
+/* 2) hızlı işlem şeridi */
+#v3Qa{position:fixed;left:0;top:0;z-index:46;display:flex;align-items:center;gap:2px;padding:4px;border-radius:12px;background:#0c0c0f;border:1px solid #27272a;box-shadow:0 10px 28px #000a;font:500 12.5px Inter,system-ui,sans-serif;color:#e4e4e7;will-change:transform}
+#v3Qa[hidden]{display:none}
+#v3Qa button{display:inline-flex;align-items:center;gap:6px;height:30px;min-width:30px;justify-content:center;padding:0 8px;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+#v3Qa button:hover{background:#18181b}#v3Qa .acc{color:#e5a5cb}#v3Qa .on{color:#fbbf24}#v3Qa .dg:hover{color:#f87171}
+#v3Qa i{width:1px;height:18px;background:#27272a;margin:0 2px}
+html:not(.dark) #v3Qa{background:#fff;border-color:#e4e4e7;color:#18181b;box-shadow:0 10px 28px #0f172a22}html:not(.dark) #v3Qa button:hover{background:#f4f4f5}html:not(.dark) #v3Qa .acc{color:#74134e}
+/* 3) Yeniden boyutlandır */
+.v3-hb{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;margin-right:6px;border-radius:9px;border:1px solid #27272a;background:transparent;color:#e4e4e7;font:500 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.v3-hb:hover{background:#18181b}.v3-hb em{font-style:normal;font-size:10px;opacity:.6}
+html:not(.dark) .v3-hb{border-color:#e4e4e7;color:#18181b}html:not(.dark) .v3-hb:hover{background:#f4f4f5}
+#v3RsM{position:fixed;z-index:99995;width:320px;padding:6px;border-radius:12px;background:#0c0c0f;border:1px solid #27272a;box-shadow:0 18px 50px #000c}
+#v3RsM button{display:block;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#fafafa;cursor:pointer;font:500 13px Inter,system-ui,sans-serif}
+#v3RsM button:hover{background:#18181b}#v3RsM small{display:block;color:#a1a1aa;font-size:11.5px;font-weight:400;margin-top:2px}
+html:not(.dark) #v3RsM{background:#fff;border-color:#e4e4e7}html:not(.dark) #v3RsM button{color:#18181b}html:not(.dark) #v3RsM button:hover{background:#f4f4f5}
+/* MAÜ kurumsal rengi: JS içinde tanımlı arayüz parçaları */
+:root,html,html.dark,body,.dark{--ac2:#8f1860!important}
+.mdt-chip.on{background:#8f1860!important;border-color:#8f1860!important;color:#fff!important}
+.mdi-launch{background:#8f1860!important;background-image:none!important;border-color:#a8236f!important}
+.mdi-launch:hover{background:#74134e!important}
+/* 4) şablon paneli üst kutusu tek satır */
+#tplActions{display:grid!important;grid-template-columns:1fr 1fr;gap:6px;padding:8px!important;border-radius:10px!important;background:transparent!important;border-color:#27272a!important}
+#tplActions>div.text-\\[11px\\]{display:none!important}
+#tplActions>div.grid{grid-column:1/-1;margin-top:0!important}
+#tplActions button{width:100%!important;margin:0!important;padding:6px 8px!important;font-size:12px!important;border-radius:8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dark #tplActions #tplNew{background:#8f1860!important;border-color:#8f1860!important}
+.mku-eb{border-color:#3f3f46!important;background:transparent!important}
+@media (max-width:1280px){.v3-hb span{display:none}}
+/* 5) + Sayfa ekle */
+#v3AddPage{position:fixed;z-index:20;height:38px;border-radius:10px;border:1px dashed #3f3f46;background:#0c0c0f99;color:#a1a1aa;font:500 13px Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(4px)}
+#v3AddPage:hover{border-style:solid;border-color:#8f1860;color:#fafafa;background:#18181b}
+#v3AddPage[hidden]{display:none}
+#v3AddPage.mini{padding:0 14px;border-style:solid;border-color:#27272a;background:#0c0c0fee}
+html:not(.dark) #v3AddPage{background:#ffffffcc;border-color:#d4d4d8;color:#52525b}
+`;
+  document.head.appendChild(css);
+  window.madiThemeV3 = { drawQa, ctxBar };
+})();
