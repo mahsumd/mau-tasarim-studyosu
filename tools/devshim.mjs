@@ -85,6 +85,7 @@ if (process.env.FAKE_AI) env.AI = { calls: [], async run(model, inp) {
   if (/flux/.test(model)) { this.last = inp; return { image: PX }; }
   if (/m2m100/.test(model)) return { translated_text: '[' + inp.target_lang + '] ' + inp.text };
   const sys = inp.messages[0].content, u0 = inp.messages[inp.messages.length - 1].content, u = typeof u0 === 'string' ? u0 : u0.map(x => x.text || '').join(' ');
+  if (/numaralandırılmış/.test(sys)) { const n = +((/(\d+) afiş/.exec(sys) || [])[1] || 2); return { choices: [{ message: { content: JSON.stringify({ tasarimlar: Array.from({ length: n }, (_, i) => ({ no: i + 1, puan: 50 + ((i * 7) % 40), ozet: 'Tasarım ' + (i + 1) + ' dengeli.', oneri: 'Başlığı büyütün' })) }) } }] }; }
   if (/grafik tasarımcı/.test(sys)) return { choices: [{ message: { content: '```json\n{"puan":72,"ozet":"Hiyerarşi iyi, alt bilgi sıkışık.","guclu":["Başlık güçlü","Renk uyumu"],"sorunlar":[{"alan":"boşluk","sorun":"Alt kısım sıkışık","oneri":"Kenar boşluğunu 48 px yapın","oncelik":"yüksek"}],"renk":"Bordo + altın vurgu","baslik":""}\n```' } }] };
   if (/sanat yönetmeni ve metin yazarı/.test(sys)) return { choices: [{ message: { content: 'Tamam: {"concepts":[' +
     '{"layout":"editorial","palette":"gece","name":"Sinematik sahne","why":"Fotoğraf atmosferi etkinliği çekici kılar.","tag":"Söyleşi","title":"Yapay Zekâ ve Etik","sub":"Makinelerin vicdanı olur mu?","date":"14 Mart 2027","time":"14:00","place":"Kongre Merkezi","photo":"new:cinematic auditorium stage at dusk"},' +

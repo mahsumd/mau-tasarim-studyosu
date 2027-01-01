@@ -28,25 +28,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok('madiAiDesign.open yapay zekâ stüdyosunu açar', await P.evaluate(() => !!document.querySelector('.aid-ov') && !document.querySelector('.mdt-ai')));
     await P.waitForFunction(() => /konsept hazır/.test(document.querySelector('.aid-st').textContent), null, { timeout: 120000 });
     const g = await P.evaluate(() => ({ n: document.querySelectorAll('.aid-c').length, img: document.querySelectorAll('.aid-c .aid-pv img').length, sc: [...document.querySelectorAll('.aid-c [data-sc]')].map(x => x.textContent), best: document.querySelectorAll('.aid-c.best').length, cr: document.querySelector('.aid-c [data-cr]').textContent, names: [...document.querySelectorAll('.aid-m b')].map(x => x.textContent) }));
-    ok('4 konsept kartı, hepsinin önizlemesi çizildi', g.n === 4 && g.img === 4, JSON.stringify(g));
-    ok('görme modeli her tasarımı puanladı ve yorumladı', g.sc.every(x => x === '72') && /Hiyerarşi/.test(g.cr) && g.best === 1, JSON.stringify(g));
+    ok('10 konsept kartı (iki paralel tur), hepsinin önizlemesi çizildi', g.n === 10 && g.img === 10, JSON.stringify(g));
+    ok('görme modeli 10 tasarımı tek panoda karşılaştırıp farklı puanlar verdi', g.sc.every(x => /^\d+$/.test(x)) && new Set(g.sc).size > 3 && /dengeli/.test(g.cr) && g.best === 1, JSON.stringify(g));
+    const ai0 = await P.evaluate(async () => (await fetch('/__ai')).json());
+    ok('tek turda 2 tasarım + 1 fotoğraf istemi + 1 pano değerlendirmesi (10 ayrı puanlama yerine)', ai0.calls.filter(c => /gemma|llama/.test(c)).length === 1 + 4, JSON.stringify(ai0.calls));
     await P.screenshot({ path: '/tmp/rend/aistudio.png' });
     const ai = await P.evaluate(async () => (await fetch('/__ai')).json());
-    ok('FLUX.2 yalnızca "new:" isteyen konsept için çağrıldı (en çok 2)', ai.calls.filter(c => /flux-2/.test(c)).length === 1, JSON.stringify(ai.calls));
+    ok('FLUX.2 yalnızca "new:" isteyen konseptler için çağrıldı (en çok 3)', ai.calls.filter(c => /flux-2/.test(c)).length === 1, JSON.stringify(ai.calls));
     const kinds = await P.evaluate(() => window.madiAiStudio && [...document.querySelectorAll('.aid-c')].length);
     // yeni özel fotoğraf düğmesi
     await P.click('.aid-c[data-i="0"] [data-new]'); await P.waitForFunction(() => !document.querySelector('.aid-c[data-i="0"] [data-new]').disabled, null, { timeout: 30000 });
     const ai2 = await P.evaluate(async () => (await fetch('/__ai')).json());
     ok('"Yeni özel fotoğraf" FLUX.2 ile o konsepte görsel üretir', ai2.calls.filter(c => /flux-2/.test(c)).length === 2);
-    ok('konuşmacı konseptinde yer tutucu siluet, yüz üretilmez; "yeni fotoğraf" düğmesi yok', await P.evaluate(() => { const c = document.querySelector('.aid-c[data-i="2"]'); return !c.querySelector('[data-new]'); }));
+    ok('konuşmacı konseptinde yer tutucu siluet, yüz üretilmez; "yeni fotoğraf" düğmesi yok', await P.evaluate(() => { const c = document.querySelector('.aid-c[data-i="4"]'); return /Konuşmacı/.test(c.textContent) && !c.querySelector('[data-new]'); }));
     // eleştiriye göre iyileştir
     await P.waitForSelector('.aid-c[data-i="1"] [data-imp]:not([hidden])');
     const aiB = (await P.evaluate(async () => (await fetch('/__ai')).json())).calls.length;
     await P.click('.aid-c[data-i="1"] [data-imp]'); await P.waitForFunction(() => /sürüm 2/.test(document.querySelector('.aid-c[data-i="1"] .aid-m b').textContent) && /→/.test(document.querySelector('.aid-c[data-i="1"] [data-sc]').textContent), null, { timeout: 30000 });
     const iv = await P.evaluate(async () => ({ t: document.querySelector('.aid-c[data-i="1"] .aid-m b').textContent, sc: document.querySelector('.aid-c[data-i="1"] [data-sc]').textContent, calls: (await (await fetch('/__ai')).json()).calls }));
-    ok('"Önerilere göre iyileştir": eleştiri sanat yönetmenine gider, yeni sürüm çizilir ve yeniden puanlanır', /sürüm 2/.test(iv.t) && /72 → 72/.test(iv.sc) && iv.calls.length >= aiB + 2, JSON.stringify(iv).slice(0, 300));
+    ok('"Önerilere göre iyileştir": eleştiri sanat yönetmenine gider, yeni sürüm çizilir ve yeniden puanlanır', /sürüm 2/.test(iv.t) && /\d+ → 72/.test(iv.sc) && iv.calls.length >= aiB + 2, JSON.stringify(iv).slice(0, 300));
     // editörde aç
-    await P.click('.aid-c[data-i="3"] .aid-a .p'); await P.waitForFunction(() => !document.body.classList.contains('home-open'), null, { timeout: 10000 }); await P.waitForTimeout(800);
+    await P.evaluate(() => [...document.querySelectorAll('.aid-c')].reverse().find(c => /Program akışı/.test(c.querySelector('.aid-m b').textContent)).querySelector('.aid-a .p').click()); await P.waitForFunction(() => !document.body.classList.contains('home-open'), null, { timeout: 10000 }); await P.waitForTimeout(800);
     const ed = await P.evaluate(() => { const d = captureDesign(); return { title: d.title, n: d.els.length, txt: d.els.filter(e => e.type === 'text').map(e => e.text).join('|') }; });
     ok('seçilen konsept editörde açılır (program akışı, AI metinleriyle)', ed.n > 8 && /Soru-cevap/.test(ed.txt) && /Ayşe Demir/.test(ed.txt), JSON.stringify(ed).slice(0, 300));
     // yapay zekâ kapalıysa klasik asistan

@@ -271,9 +271,10 @@ function App(req, env, ctx, url) {
     }
     if (m === 'POST' && p === '/api/ai/design') {   // sanat yönetmeni: istekten 4 farklı tasarım konsepti
       await aiGate('t'); const b = await readBody(req, 60000), text = String(b.text || '').trim().slice(0, 2000); if (!text) throw fail(400, 'İstek metni boş');
-      const fmt = DZ_FMT.includes(b.fmt) ? b.fmt : 'ig', n = b.revise ? 1 : Math.max(2, Math.min(6, Math.round(+b.n) || 4));
+      const fmt = DZ_FMT.includes(b.fmt) ? b.fmt : 'ig', n = b.revise ? 1 : Math.max(2, Math.min(10, Math.round(+b.n) || 4));
       const photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 90).map(x => [String(x && x.k || '').replace(/[^a-z0-9_]/g, '').slice(0, 24), String(x && x.d || '').replace(/[<>"`\n]/g, ' ').slice(0, 90)]).filter(x => x[0]);
-      const lays = DZ_LAY.filter(l => !l[2] || l[2].includes(fmt));
+      let lays = DZ_LAY.filter(l => !l[2] || l[2].includes(fmt));
+      const grp = DZ_GRP[b.group]; if (grp) { const sub = lays.filter(l => grp.includes(l[0])); if (sub.length >= 3) lays = sub; }
       const rv = b.revise && typeof b.revise === 'object' ? { c: JSON.stringify(b.revise.concept || {}).replace(/[<>`]/g, '').slice(0, 2500), k: String(b.revise.critique || '').replace(/[<>`]/g, '').slice(0, 1500) } : null;
       const sys = 'Sen Mardin Artuklu Üniversitesi Kurumsal İletişim Koordinatörlüğü için çalışan, ödüllü bir sanat yönetmeni ve metin yazarısın. Kullanıcının isteğinden ' + n + (n > 1 ? ' FARKLI' : '') + ' tasarım konsepti üret. Her konsept farklı bir yerleşim, farklı bir renk paleti ve farklı bir yaratıcı yaklaşım kullansın (ör. biri fotoğraf ağırlıklı, biri tipografik, biri grafik/simge odaklı). Türkçe metinleri sen yaz: kısa, çarpıcı, kurumsal, yazım kurallarına uygun. İstekte olmayan tarih, saat, yer, kişi adı veya rakam UYDURMA; bilinmeyen alanı boş bırak (başlık, etiket ve alt başlık gibi yaratıcı metinleri ise sen üret).\n' +
         'YERLEŞİMLER (anahtar: ne zaman / kullandığı alanlar):\n' + lays.map(l => '- ' + l[0] + ': ' + l[1]).join('\n') +
@@ -283,8 +284,8 @@ function App(req, env, ctx, url) {
         '\nYALNIZCA şu biçimde geçerli JSON döndür, başka hiçbir şey yazma: {"concepts":[{"layout":"","palette":"","name":"2-4 kelimelik konsept adı","why":"tasarım kararının tek cümlelik gerekçesi","tag":"","title":"","sub":"","date":"","time":"","place":"","speaker":"","role":"","num":"","unitw":"","day":"","month":"","icon":"","big":false,"items":[],"photo":"","ts":1,"tw":""}]}. items: info/checklist için kısa metin dizisi; agenda için [["09:30","Oturum","ayrıntı"]]; stat için [["11","Fakülte"]]. Biçim: ' + fmt + '.' +
         '\nGERÇEK KİŞİLER: hiçbir zaman gerçek bir kişinin (konuşmacı, yönetici vb.) yüzünü veya portresini görsel olarak üretme; speaker ve badge yerleşimlerinde photo alanını boş bırak, kullanıcı gerçek fotoğrafı kendisi koyacak. İnsanlı sahnelerde yüzü tanınmayan kalabalık, silüet ya da arkadan çekim tarif et.' +
         (rv ? '\nGÖREV: Aşağıdaki mevcut konsepti, görme modelinin eleştirisine göre İYİLEŞTİR ve yalnızca 1 konsept döndür. Eleştirideki somut önerileri uygula: başlığı büyütmek için ts (0.8–1.5 arası çarpan), kalınlaştırmak için tw ("800") kullan; gerekirse yerleşimi ya da paleti değiştir, metni kısalt, hiyerarşiyi güçlendir; isteğin bilgilerine sadık kal. Mevcut konsept: ' + rv.c + ' Eleştiri: ' + rv.k : '');
-      const out = await chat(sys, text, 2600, 0.75);
-      await aiCount('t', 'design', 40); const j = jsonOf(out);
+      const out = await chat(sys, text, Math.min(6000, 700 + n * 520), 0.8);
+      await aiCount('t', 'design', 40 + n * 6); const j = jsonOf(out);
       const arr = j && Array.isArray(j.concepts) ? j.concepts : []; if (!arr.length) throw fail(502, 'Yapay zekâ tasarım önerisi üretemedi, tekrar deneyin');
       const cl = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, k), LK = lays.map(l => l[0]), PK = ['bordo', 'lacivert', 'gece', 'tas', 'beyaz', 'zumrut'];
       const concepts = arr.slice(0, n).map(c => {
@@ -346,6 +347,20 @@ function App(req, env, ctx, url) {
       return json(200, { src: 'data:' + mime + ';base64,' + img, prompt: full, model: used, label: IMG[used].label, w: W, h: Hh, fallback: used !== key });
     }
     /* Tasarım değerlendirme: tuvalin görüntüsünü görme yetenekli modele gösterir; profesyonel grafik tasarım geri bildirimi */
+    if (m === 'POST' && p === '/api/ai/critique-batch') {   // görme modeli: numaralı tasarım panosunu tek bakışta karşılaştırır
+      if (!AIC.critique && !isAdm) throw fail(403, 'Tasarım değerlendirme yönetici tarafından kapatıldı');
+      await aiGate('t'); const b = await readBody(req, 6 * 1048576); if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(b.image || ''))) throw fail(400, 'Tasarım panosu gelmedi');
+      const n = Math.max(2, Math.min(12, Math.round(+b.n) || 2)), purpose = String(b.purpose || '').replace(/[<>]/g, '').slice(0, 300);
+      const sys = 'Sen ödüllü bir kıdemli grafik tasarımcı ve sanat yönetmenisin; Mardin Artuklu Üniversitesi kurumsal iletişimine danışmanlık yapıyorsun. Görselde 1\'den ' + n + '\'e kadar numaralandırılmış ' + n + ' afiş tasarımı yan yana duruyor. Her birini görsel hiyerarşi, tipografi, okunabilirlik, renk ve kontrast, boşluk kullanımı ve amaca uygunluk açısından birbirleriyle karşılaştırarak puanla; puanları gerçekten ayırt edici ver (hepsine aynı puanı verme). "FOTOĞRAF EKLEYİN" yazan gri siluetler bilerek bırakılmış yer tutuculardır, puanı düşürmesin. YALNIZCA şu JSON nesnesini döndür: {"tasarimlar":[{"no":1,"puan":0-100,"ozet":"tek cümle","oneri":"en önemli tek somut öneri"}]}';
+      const usr = [{ type: 'text', text: (purpose ? 'Amaç: ' + purpose + '. ' : '') + n + ' tasarımı karşılaştır ve puanla.' }, { type: 'image_url', image_url: { url: String(b.image) } }];
+      const inp = { messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }], max_tokens: 200 + n * 110, temperature: 0.3 };
+      let out = ''; try { out = aiText(await aiRun(AI_MODELS.vision, { ...inp, chat_template_kwargs: { enable_thinking: false } })); } catch (e) { if (e.code === 503) throw e; }
+      if (!jsonOf(out)) { try { out = aiText(await aiRun(AI_MODELS.vision2, inp)); } catch (e) { if (e.code === 503) throw e; } }
+      const j = jsonOf(out), arr = j && Array.isArray(j.tasarimlar) ? j.tasarimlar : []; if (!arr.length) throw fail(502, 'Değerlendirme alınamadı, tekrar deneyin');
+      await aiCount('t', 'critique', 60 + n * 8);
+      const cl = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, k);
+      return json(200, { list: arr.map(x => ({ no: Math.round(+(x && x.no)) || 0, puan: Math.max(0, Math.min(100, Math.round(+(x && x.puan)) || 0)), ozet: cl(x && x.ozet, 240), oneri: cl(x && x.oneri, 240) })).filter(x => x.no >= 1 && x.no <= n) });
+    }
     if (m === 'POST' && p === '/api/ai/critique') {
       if (!AIC.critique && !isAdm) throw fail(403, 'Tasarım değerlendirme yönetici tarafından kapatıldı');
       await aiGate('t'); const b = await readBody(req, 4 * 1048576), mt = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.exec(String(b.image || '')); if (!mt) throw fail(400, 'Tasarım görüntüsü gelmedi');
@@ -664,7 +679,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.9.0-mau';
+const APP_VERSION = '1.9.1-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
@@ -727,6 +742,7 @@ const DZ_LAY = [
   ['certificate', 'katılım/başarı belgesi / tag(belge türü),title(etkinlik),sub,speaker(ad soyad),date', ['belge']],
   ['badge', 'yaka kartı / tag(rol),title(etkinlik),speaker,role,date,place', ['kart']]
 ];
+const DZ_GRP = { foto: ['editorial', 'split', 'duotone', 'arch', 'speaker', 'elegant', 'anma', 'quote', 'stat', 'minimal', 'slideCover', 'thumb', 'banner', 'certificate', 'badge'], grafik: ['typo', 'pattern', 'bauhaus', 'calendar', 'burst', 'icon', 'countdown', 'agenda', 'info', 'checklist', 'announce', 'kandil', 'minimal', 'slideSection', 'thumb', 'banner', 'certificate', 'badge'] };
 const DZ_ICON = ['globe', 'drop', 'book', 'note', 'olive', 'heart', 'pulse', 'tulip', 'nib', 'mic', 'radio', 'infinity', 'wheat', 'flame', 'paw', 'candle', 'ribbon', 'scales', 'pi', 'ring', 'balloon', 'care', 'ayyildiz', 'sun'];
 const AI_DEF = { text: '@cf/google/gemma-4-26b-a4b-it', text2: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', vision: '@cf/google/gemma-4-26b-a4b-it', vision2: '@cf/meta/llama-4-scout-17b-16e-instruct', image: '@cf/black-forest-labs/flux-2-dev', translate: '@cf/meta/m2m100-1.2b' };
 const aiModels = env => ({ text: env.AI_TEXT_MODEL || AI_DEF.text, text2: env.AI_TEXT_MODEL2 || AI_DEF.text2, vision: env.AI_VISION_MODEL || AI_DEF.vision, vision2: env.AI_VISION_MODEL2 || AI_DEF.vision2, image: env.AI_IMAGE_MODEL || AI_DEF.image, translate: env.AI_TRANSLATE_MODEL || AI_DEF.translate });

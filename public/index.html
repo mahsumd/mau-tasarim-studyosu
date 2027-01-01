@@ -16219,7 +16219,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
   const PHOTO_NEED = ['editorial', 'split', 'speaker', 'duotone', 'anma', 'arch', 'slideCover', 'thumb', 'banner', 'badge'];
   const PHOTO_OPT = ['elegant', 'quote', 'kandil', 'stat', 'checklist', 'minimal'];
   const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  const MAX_NEW = 2;
+  const MAX_NEW = 3;   // bir turda en çok kaç özgün FLUX görseli üretilir (kota dostu)
   const PEOPLE = ['speaker', 'badge'];   // gerçek kişi yüzü asla üretilmez: yer tutucu siluet konur
   const AVATAR = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><rect width="600" height="600" fill="#d4d4d8"/><circle cx="300" cy="235" r="110" fill="#a1a1aa"/><path d="M90,600 C100,440 190,375 300,375 C410,375 500,440 510,600 Z" fill="#a1a1aa"/><text x="300" y="540" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#52525b" text-anchor="middle">FOTOĞRAF EKLEYİN</text></svg>');   // bir turda en çok kaç özgün FLUX görseli üretilir (kota dostu)
 
@@ -16254,10 +16254,11 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     if (cur) cur.remove();
     const fmt0 = mapFmt(fmtHint);
     const m = document.createElement('div'); m.className = 'aid-ov'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Yapay Zekâ Tasarım Stüdyosu');
-    m.innerHTML = `<div class="aid"><header><div><b>✨ Yapay Zekâ Tasarım Stüdyosu</b><span>Sanat yönetmeni yapay zekâ isteğinizi okur, 4 farklı konsept tasarlar; görme modeli her tasarımı değerlendirir.</span></div><button type="button" data-x aria-label="Kapat">✕</button></header>
+    m.innerHTML = `<div class="aid"><header><div><b>✨ Yapay Zekâ Tasarım Stüdyosu</b><span>Sanat yönetmeni yapay zekâ isteğinizi okur, 10 farklı konsept tasarlar; görme modeli tasarımları karşılaştırıp puanlar.</span></div><button type="button" data-x aria-label="Kapat">✕</button></header>
       <div class="aid-b"><form class="aid-f" onsubmit="return false">
         <label>Ne tasarlayalım?<textarea data-t rows="6" placeholder="Örn: 14 Mart'ta saat 14.00'te Kongre Merkezi'nde Prof. Dr. Ayşe Demir'in konuşmacı olduğu 'Yapay Zekâ ve Etik' konulu söyleşi için Instagram afişi"></textarea></label>
         <label>Biçim<select data-fm>${FMTS.map(([k, n]) => `<option value="${k}"${k === fmt0 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Konsept sayısı<select data-n><option value="4">4 konsept (hızlı)</option><option value="6">6 konsept</option><option value="10" selected>10 konsept</option></select></label>
         <label class="aid-ck"><input type="checkbox" data-nw checked> Gerekirse bu tasarıma özel fotoğraf üret (FLUX.2)</label>
         <label class="aid-ck"><input type="checkbox" data-cr checked> Tasarımları görme modeliyle puanla</label>
         <button type="button" class="aid-go" data-go>Tasarla</button>
@@ -16287,8 +16288,14 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
       const t = $('[data-t]').value.trim(); if (t.length < 6) { say('Ne tasarlamak istediğinizi biraz daha ayrıntılı yazın'); $('[data-t]').focus(); return; }
       const fmt = $('[data-fm]').value, my = ++run, g = $('[data-g]'), st = $('[data-st]'); $('[data-go]').disabled = true;
       g.innerHTML = ''; g.className = 'aid-g f-' + fmt; st.innerHTML = '<i class="aid-sp"></i> Sanat yönetmeni isteğinizi okuyor ve konseptleri tasarlıyor…';
-      let r;
-      try { r = await api('POST', '/ai/design', { text: t, fmt, n: 4, photos: lib() }); }
+      const N = +$('[data-n]').value || 10, ph = lib(); let r;
+      try {
+        if (N > 5) {   // iki paralel tur: fotoğraf ağırlıklı + tipografik/grafik → konseptler birbirini tekrarlamaz
+          const h = Math.ceil(N / 2), rs = await Promise.allSettled([api('POST', '/ai/design', { text: t, fmt, n: h, photos: ph, group: 'foto' }), api('POST', '/ai/design', { text: t, fmt, n: N - h, photos: ph, group: 'grafik' })]);
+          const ok = rs.filter(x => x.status === 'fulfilled').map(x => x.value); if (!ok.length) throw rs[0].reason;
+          const a = ok[0].concepts, b2 = ok[1] ? ok[1].concepts : []; r = { concepts: [] }; for (let i = 0; i < Math.max(a.length, b2.length); i++) { if (a[i]) r.concepts.push(a[i]); if (b2[i]) r.concepts.push(b2[i]); }
+        } else r = await api('POST', '/ai/design', { text: t, fmt, n: N, photos: ph });
+      }
       catch (er) { st.innerHTML = '⚠️ ' + esc(er.message) + ' <button type="button" class="aid-lnk" data-classic>Klasik asistanla dene</button>'; $('[data-go]').disabled = false; return; }
       if (my !== run) return;
       await TP().fontsReady(); let stock = {}; try { stock = await TP().stockMap(); } catch (e) { }
@@ -16310,9 +16317,9 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
       items.filter(it => it.newPrompt).forEach(it => jobs.push(newPhoto(it, it.newPrompt).then(() => my === run && draw(it)).catch(er => { const c = card(it); if (c) c.querySelector('[data-cr]').textContent = 'Özel fotoğraf üretilemedi (' + er.message + '); kütüphane fotoğrafı kullanıldı.'; })));
       await Promise.all(jobs); if (my !== run) return;
       if ($('[data-cr]').checked) {
-        st.innerHTML = '<i class="aid-sp"></i> Görme modeli tasarımları inceliyor…';
-        await Promise.all(items.map(it => critique(it).catch(() => { })));
-        const sc = items.filter(x => x.score != null); if (sc.length) { const best = sc.reduce((a, b) => (b.score > a.score ? b : a)); const c = card(best); c && c.classList.add('best'); }
+        st.innerHTML = `<i class="aid-sp"></i> Görme modeli ${items.length} tasarımı yan yana koyup karşılaştırıyor…`;
+        try { await critiqueAll(items.filter(x => x.thumb)); } catch (er) { st.textContent = '⚠️ Puanlama yapılamadı: ' + er.message; }
+        m.querySelectorAll('.aid-c.best').forEach(x => x.classList.remove('best')); const sc = items.filter(x => x.score != null); if (sc.length) { const best = sc.reduce((a, b) => (b.score > a.score ? b : a)); const c = card(best); c && c.classList.add('best'); }
       }
       st.innerHTML = `✔ ${items.length} konsept hazır. Beğendiğinizi editörde açın; tüm metin, renk ve fotoğraflar düzenlenebilir.`;
       $('[data-go]').disabled = false; $('[data-go]').textContent = 'Yeni konseptler'; refreshQuota();
@@ -16339,6 +16346,23 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
       it.src = PEOPLE.includes(it.lay) ? AVATAR : (/^stock:/.test(cn.photo || '') && it.stock[cn.photo.slice(6)]) || (keepSrc !== AVATAR && keepSrc) || it.stock[nearestStock((cn.photo || '') + ' ' + cn.title)] || null;
       const c = card(it); c.querySelector('.aid-m b').textContent = (cn.name || 'Konsept') + ' · sürüm ' + it.v; c.querySelector('.aid-w').textContent = cn.why || ''; c.querySelector('[data-cr]').textContent = '';
       await draw(it); if ($('[data-cr]').checked) await critique(it);
+    }
+    /* numaralı pano: tüm tasarımlar tek görüntüde, görme modeli tek çağrıda karşılaştırır */
+    async function board(list) {
+      const ims = await Promise.all(list.map(it => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = it.thumb; })));
+      const land = ims[0] && ims[0].width > ims[0].height * 1.2, cols = list.length <= 4 ? list.length : land ? 3 : 5, cw = land ? 400 : 300, gap = 14;
+      const chs = ims.map(im => im ? Math.round(cw * im.height / im.width) : cw), rh = Math.max(...chs), rows = Math.ceil(list.length / cols);
+      const c = document.createElement('canvas'); c.width = cols * cw + (cols + 1) * gap; c.height = rows * rh + (rows + 1) * gap; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+      ims.forEach((im, i) => { const cx = gap + (i % cols) * (cw + gap), cy = gap + Math.floor(i / cols) * (rh + gap); if (im) x.drawImage(im, cx, cy, cw, chs[i]); x.fillStyle = '#111111'; x.beginPath(); x.arc(cx + 24, cy + 24, 19, 0, 7); x.fill(); x.fillStyle = '#ffffff'; x.font = 'bold 22px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), cx + 24, cy + 25); });
+      return c.toDataURL('image/jpeg', 0.82);
+    }
+    async function critiqueAll(list) {
+      list.forEach(it => { const c = card(it); if (c) c.querySelector('[data-sc]').innerHTML = '<i class="aid-sp s"></i>'; });
+      const r = await api('POST', '/ai/critique-batch', { image: await board(list), n: list.length, purpose: list[0].brief.slice(0, 280) });
+      r.list.forEach(x => { const it = list[x.no - 1]; if (!it) return; const c = card(it); it.score = x.puan; it.critText = [x.ozet, x.oneri].filter(Boolean).join(' | Öneri: ');
+        c.querySelector('[data-sc]').textContent = x.puan; c.querySelector('[data-sc]').title = 'Görme modelinin karşılaştırmalı puanı (100 üzerinden)';
+        c.querySelector('[data-cr]').innerHTML = esc(x.ozet) + (x.oneri ? `<span>Öneri: ${esc(x.oneri)}</span>` : ''); const ib = c.querySelector('[data-imp]'); if (ib) ib.hidden = !x.oneri; });
+      list.forEach(it => { if (it.score == null) { const c = card(it); if (c) c.querySelector('[data-sc]').textContent = ''; } });
     }
     async function critique(it) {
       if (!it.thumb) return; const c = card(it); c.querySelector('[data-sc]').innerHTML = '<i class="aid-sp s"></i>';
@@ -16368,7 +16392,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
   const css = document.createElement('style'); css.id = 'madiAiStudioCss';
   css.textContent = `
 .aid-ov{position:fixed;inset:0;z-index:9400;display:grid;place-items:center;background:#000b;backdrop-filter:blur(4px)}
-.aid{width:min(1180px,calc(100vw - 24px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:#111113;border:1px solid #27272a;border-radius:18px;color:#fafafa;font:14px Inter,system-ui,sans-serif;overflow:hidden}
+.aid{width:min(1320px,calc(100vw - 24px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:#111113;border:1px solid #27272a;border-radius:18px;color:#fafafa;font:14px Inter,system-ui,sans-serif;overflow:hidden}
 .aid header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:18px 20px;border-bottom:1px solid #27272a;background:radial-gradient(600px 120px at 0 0,#8f186033,transparent)}
 .aid header b{display:block;font-size:17px;font-weight:800}.aid header span{display:block;color:#a1a1aa;font-size:12.5px;margin-top:3px}
 .aid header [data-x]{width:34px;height:34px;border-radius:10px;border:1px solid #3f3f46;background:#18181b;color:#fafafa;cursor:pointer;flex:none}
@@ -16381,7 +16405,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
 .aid-go{height:46px;border:0;border-radius:12px;background:#8f1860;color:#fff;font:700 14.5px Inter,system-ui,sans-serif;cursor:pointer}.aid-go:hover{background:#a8236f}.aid-go:disabled{opacity:.6;cursor:progress}
 .aid-q{margin:0;font-size:11.5px;color:#71717a}.aid-cl,.aid-lnk{background:none;border:0;color:#a1a1aa;text-decoration:underline;cursor:pointer;font:inherit;font-size:12px;padding:0;text-align:left}
 .aid-r{padding:18px;overflow:auto;min-height:420px}.aid-st{color:#d4d4d8;font-size:13px;margin-bottom:14px;display:flex;align-items:center;gap:8px;min-height:20px}
-.aid-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}.aid-g.f-sunum,.aid-g.f-yt,.aid-g.f-banner,.aid-g.f-belge{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.aid-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.aid-g.f-sunum,.aid-g.f-yt,.aid-g.f-banner,.aid-g.f-belge{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
 .aid-c{background:#18181b;border:1px solid #27272a;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}.aid-c.best{border-color:#8f1860;box-shadow:0 0 0 1px #8f1860}
 .aid-c{position:relative}.aid-c.best::before{content:"★ En yüksek puan";position:absolute;z-index:1;top:18px;left:18px;font-size:11px;font-weight:700;color:#fff;background:#8f1860;border-radius:999px;padding:4px 10px;box-shadow:0 4px 12px #0006}
 .aid-pv{display:block;border:0;padding:0;background:#0a0a0b;border-radius:10px;overflow:hidden;cursor:pointer;min-height:180px}.aid-pv img{display:block;width:100%;height:auto}
