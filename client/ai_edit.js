@@ -60,10 +60,24 @@
       else if (o.op === 'photo') { const e = byId(o.id); if (e && (e.type === 'photo' || e.type === 'image')) photos.push([e, o.prompt]); }
     }
     try { await Promise.all([...fonts].map(f => document.fonts.load(f))); } catch (er) { }
-    state.elements.forEach(e => { if (e.__refit) { delete e.__refit; refit(e); clampIn(e); } });
+    const grown = [];
+    state.elements.forEach(e => { if (e.__refit) { delete e.__refit; const ob = e.y + e.height / 2; refit(e); clampIn(e); const d = e.y + e.height / 2 - ob; if (d > 1) grown.push([e, ob, d]); } });
+    reflow(grown);
     redraw();
     if (photos.length && onPhoto) { for (const [e, pr] of photos.slice(0, 2)) { try { onPhoto('Yeni fotoğraf üretiliyor…'); const ar = e.width / e.height, asp = ar > 1.5 ? '16:9' : ar > 1.15 ? '4:3' : ar < 0.62 ? '9:16' : ar < 0.85 ? '4:5' : '1:1'; const r = await api('POST', '/ai/image', { prompt: pr, aspect: asp, smart: true, brand: false, style: 'foto' }); e.src = r.src; e.zoom = 1; e.offX = 0; e.offY = 0; n++; redraw(); } catch (er) { say('Fotoğraf üretilemedi: ' + er.message, 5000); } } }
     return n;
+  }
+  /* büyüyen yazının altındaki öğeleri aşağı iter (kilitli zeminler ve onu kapsayan büyük paneller yerinde kalır) */
+  function reflow(grown) {
+    const W = state.canvas.width, H = state.canvas.height;
+    grown.sort((a, b) => a[1] - b[1]).forEach(([g, ob, d]) => {
+      const gl = g.x - g.width / 2, gr = g.x + g.width / 2, gt = g.y - g.height / 2;
+      state.elements.forEach(e => { if (e === g || e.locked) return; const t = e.y - e.height / 2, l = e.x - e.width / 2, r = e.x + e.width / 2;
+        if (t < ob - 3 || r < gl || l > gr) return; if (e.width * e.height > W * H * 0.5) return; if (t < gt) return; e.y += d; });
+    });
+    // tuvalin altından taşan olursa hepsini birlikte biraz yukarı topla
+    const mv = grown.length ? state.elements.filter(e => !e.locked && e.width * e.height < W * H * 0.5) : []; const over = Math.max(0, ...mv.map(e => e.y + e.height / 2 - (H - 8)));
+    if (over > 0) { const top = Math.min(...grown.map(x => x[0].y - x[0].height / 2)); mv.forEach(e => { if (e.y - e.height / 2 >= top - 2) e.y -= over; }); }
   }
   function redraw() {
     DOM.posterCanvas.style.background = state.canvas.background;
@@ -99,7 +113,7 @@
           const base = begin(); lastUndo = base;
           const n = await apply(r.ops, m => { out.innerHTML = '<i class="aie-sp"></i> ' + esc(m); });
           finish(base);
-          out.innerHTML = `✓ ${esc(r.note || n + ' değişiklik uygulandı')} <button type="button" data-undo>Geri al</button>`; inp.value = '';
+          out.innerHTML = `✓ ${esc(r.note || n + ' değişiklik uygulandı')} <button type="button" data-undo>Geri al</button>`; inp.value = ''; clearTimeout(out.__t); out.__t = setTimeout(() => { if (!bar.matches(':hover')) out.hidden = true; }, 12000);
         }
       } catch (er) { out.className = 'aie-x w'; out.textContent = '⚠️ ' + er.message; }
       busy = false; bar.classList.remove('busy'); bar.querySelector('[data-go]').textContent = 'Uygula';
@@ -144,7 +158,7 @@
 .aie-f button{height:30px;padding:0 14px;border:0;border-radius:999px;background:#8f1860;color:#fff;font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer;flex:none}.aie-f button:hover{background:#a8236f}.aie.busy .aie-f button{opacity:.7;cursor:progress}
 .aie-s{display:none;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center}.aie.open .aie-s{display:flex}.aie.busy .aie-s,.aie.done .aie-s{display:none}
 .aie-s button{height:28px;padding:0 11px;border-radius:999px;border:1px solid #3f3f46;background:#18181bf0;color:#e4e4e7;font:12px Inter,system-ui,sans-serif;cursor:pointer}.aie-s button:hover{border-color:#8f1860}
-.aie-x[hidden]{display:none!important}.aie.sub .aie-f{height:34px}.aie.sub .aie-f button{height:26px}.aie-x{margin-top:8px;padding:9px 14px;border-radius:12px;background:#18181bf2;border:1px solid #3f3f46;color:#e4e4e7;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 8px 24px #0005}.aie-x.w{border-color:#a16207;color:#fde68a}
+.aie-x[hidden]{display:none!important}.aie.sub .aie-f{height:34px}.aie.sub .aie-f button{height:26px}.aie-x{margin-top:8px;padding:7px 8px 7px 14px;flex-wrap:nowrap!important;border-radius:12px;background:#18181bf2;border:1px solid #3f3f46;color:#e4e4e7;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 8px 24px #0005}.aie-x.w{border-color:#a16207;color:#fde68a}
 .aie-x button{margin-left:auto;height:26px;padding:0 10px;border-radius:8px;border:1px solid #52525b;background:#27272a;color:#fafafa;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .aie-sp{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #52525b;border-top-color:#fafafa;animation:aiesp .8s linear infinite}@keyframes aiesp{to{transform:rotate(360deg)}}
 html:not(.dark) .aie-f{background:#ffffffeb;border-color:#d4d4d8;color:#18181b}html:not(.dark) .aie-f input{color:#18181b}html:not(.dark) .aie-f input::placeholder{color:#71717a}

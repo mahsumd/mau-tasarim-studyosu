@@ -40,6 +40,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await P.waitForSelector('#aiEditBar [data-undo]', { timeout: 30000 });
     const ai = await P.evaluate(async () => (await fetch('/__ai')).json());
     ok('fotoğraf isteğinde FLUX.2 ile yeni görsel üretilip fotoğraf katmanına konur', ai.calls.some(c => /flux-2/.test(c)) && await P.evaluate(() => state.elements.some(e => e.type === 'photo' && /^data:image|^\/uploads/.test(e.src || ''))));
+    // büyüyen yazı altındakileri iter
+    const rf = await P.evaluate(async () => { const T = state.elements.filter(e => e.type === 'text'); const title = T.find(e => /Mezopotamya/.test(e.text)), sub = T.find(e => /Disiplinlerarası/.test(e.text));
+      const s0 = sub.y - sub.height / 2; await madiAiEdit.apply([{ op: 'set', id: title.id, props: { fontSize: title.fontSize * 1.6 } }]);
+      const t2 = state.elements.find(e => e.id === title.id), s2 = state.elements.find(e => e.id === sub.id); return { titleBottom: t2.y + t2.height / 2, subTop: s2.y - s2.height / 2, s0, H: state.canvas.height, maxBottom: Math.max(...state.elements.filter(e => !e.locked).map(e => e.y + e.height / 2)) }; });
+    ok('büyüyen başlık alt başlığın üstüne binmez (alttakiler aşağı kayar), tuvalden taşmaz', rf.subTop >= rf.titleBottom - 1 && rf.subTop > rf.s0 && rf.maxBottom <= rf.H + 1, JSON.stringify(rf));
     // sunucu güvenliği
     const bad = await P.evaluate(async () => [(await fetch('/api/ai/edit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ prompt: '' }) })).status]);
     ok('boş istek 400', bad[0] === 400);
