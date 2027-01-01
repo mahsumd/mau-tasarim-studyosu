@@ -66,8 +66,8 @@
   };
   Builder.prototype.circle = function (cx, cy, r, fill, o) { o = o || {}; const st = o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw || 1}"` : ''; const sw = o.stroke ? (o.sw || 1) / 2 : 0; return this.svg(cx - r, cy - r, r * 2, r * 2, `<circle cx="${r}" cy="${r}" r="${r - sw}" fill="${fill || 'none'}"${st}/>`, o.name || 'Daire', { op: o.op }); };
   Builder.prototype.text = function (s, o) {
-    const font = o.font || 'Montserrat', weight = o.weight || '400', lh = o.lh || 1.2, ls = o.ls || 0, txt = o.upper ? String(s).toLocaleUpperCase('tr-TR') : String(s);
-    let size = o.size || 16; const min = o.min || Math.max(6, size * 0.45), maxH = o.maxH || 1e9;
+    const isT = o.name === 'Başlık', font = o.font || 'Montserrat', weight = (isT && this.tw) || o.weight || '400', lh = o.lh || 1.2, ls = o.ls || 0, txt = o.upper ? String(s).toLocaleUpperCase('tr-TR') : String(s);
+    let size = (o.size || 16) * (isT && this.ts ? this.ts : 1); const min = o.min || Math.max(6, size * 0.45), maxH = o.maxH || 1e9;
     let m = wrap(txt, font, size, weight, o.italic, o.w, ls);
     while (size > min && (!m.fits || m.lines * size * lh > maxH || (o.lines && m.lines > o.lines))) { size = Math.max(min, size * 0.95); m = wrap(txt, font, size, weight, o.italic, o.w, ls); }
     const h = Math.ceil(m.lines * size * lh + size * 0.12);
@@ -905,7 +905,7 @@
     console.warn('Bazı yazı tipleri yüklenemedi; şablon ölçüleri yaklaşık olabilir'); return false;
   }
   function buildOne(t, imgOf) {
-    const [id, name, cat, fmt, lay, pal, img, c] = t; const b = new Builder(fmt, P[pal]);
+    const [id, name, cat, fmt, lay, pal, img, c] = t; const b = new Builder(fmt, P[pal]); if (c.ts) b.ts = Math.max(0.75, Math.min(1.5, +c.ts || 1)); if (/^(600|700|800)$/.test(c.tw || '')) b.tw = c.tw;
     L[lay](b, c, img ? imgOf(img) : null, imgOf);
     return { id: kid('tp:' + id), key: id, name, cat: CAT[cat], fmt, w: b.w, h: b.h, d: b.design(name) };
   }

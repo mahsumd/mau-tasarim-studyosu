@@ -35,7 +35,7 @@
 
   /* konsepti şablon motorunun anlayacağı içeriğe çevirir; eksik alanlarda güvenli yerleşime geçer */
   function normalize(cn) {
-    let lay = cn.layout; const c = { tag: cn.tag, title: cn.title, sub: cn.sub, date: cn.date, time: cn.time, place: cn.place, speaker: cn.speaker, role: cn.role, num: cn.num, unitw: cn.unitw, day: cn.day, month: cn.month, icon: cn.icon, big: cn.big };
+    let lay = cn.layout; const c = { tag: cn.tag, title: cn.title, sub: cn.sub, date: cn.date, time: cn.time, place: cn.place, speaker: cn.speaker, role: cn.role, num: cn.num, unitw: cn.unitw, day: cn.day, month: cn.month, icon: cn.icon, big: cn.big, ts: cn.ts, tw: cn.tw };
     const it = cn.items || [];
     if (lay === 'calendar' && !c.day) { const mm = /(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)/.exec(cn.date || ''); if (mm && MONTHS.some(x => x.toLowerCase() === mm[2].toLowerCase())) { c.day = mm[1]; c.month = mm[2]; } else lay = 'burst'; }
     if ((lay === 'countdown' || lay === 'stat') && !c.num) lay = lay === 'stat' ? 'typo' : 'burst';
