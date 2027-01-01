@@ -22,7 +22,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await A.check('#tpAdm [data-tpn]'); await A.click('#tpAdm [data-tp]');
     await A.waitForFunction(() => /Tamamlandı/.test((document.querySelector('#tpAdm [data-tl]') || {}).textContent || ''), null, { timeout: 600000 });
     const kt = await A.evaluate(async () => (await fetch('/api/ktpl', { headers: { 'x-requested-with': 'studyo' } })).json());
-    ok('yönetim kartı 190 şablonu kurumsal şablon olarak yayınlar (küçük resimli)', kt.length === 190 && kt.every(x => x.thumb && x.thumb.startsWith('data:image/jpeg')), kt.length);
+    ok('yönetim kartı 190 şablonu kurumsal şablon olarak yayınlar (küçük resimli)', kt.length === 190 && kt.every(x => x.thumb && /^\/api\/ktpl\/k[a-f0-9]{16}\/thumb\?v=\d+$/.test(x.thumb)), kt.length);
+    { const th = await A.evaluate(async u => { const r = await fetch(u); const b = await r.arrayBuffer(); return [r.status, r.headers.get('content-type'), r.headers.get('cache-control'), b.byteLength]; }, kt[0].thumb); ok('küçük resim ayrı adresten JPEG olarak, kalıcı önbellekle gelir', th[0] === 200 && th[1] === 'image/jpeg' && /immutable/.test(th[2]) && th[3] > 1000, JSON.stringify(th)); }
     await A.evaluate(() => window.madiAdmin.close());
     // galeri
     const P = await open('uye@artuklu.edu.tr', 'Parola12345'); await P.waitForSelector('#tpPro .tp-k', { timeout: 15000 });

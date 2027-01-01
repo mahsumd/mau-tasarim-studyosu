@@ -551,7 +551,14 @@ function App(req, env, ctx, url) {
       if (url.searchParams.get('stamp')) return json(200, { stamp });
       const et = 'W/"kt-' + stamp + '"';
       if ((req.headers.get('if-none-match') || '').split(/\s*,\s*/).includes(et)) return new Response(null, { status: 304, headers: { ETag: et, 'Cache-Control': 'private, no-cache' } });
-      return json(200, await all('SELECT id,name,cat,thumb,w,h,ts,sort FROM ktpl ORDER BY sort DESC, ts DESC'), { ETag: et, 'Cache-Control': 'private, no-cache', 'X-Ktpl-Stamp': stamp });
+      // küçük resimler listeye gömülmez: ayrı, sürümlü ve kalıcı önbelleğe alınan adresten tembel yüklenir (liste ~3 MB → birkaç KB)
+      const L = await all('SELECT id,name,cat,w,h,ts,sort, length(thumb) > 0 AS th FROM ktpl ORDER BY sort DESC, ts DESC');
+      return json(200, L.map(x => ({ id: x.id, name: x.name, cat: x.cat, w: x.w, h: x.h, ts: x.ts, sort: x.sort, thumb: x.th ? '/api/ktpl/' + x.id + '/thumb?v=' + x.ts : '' })), { ETag: et, 'Cache-Control': 'private, no-cache', 'X-Ktpl-Stamp': stamp });
+    }
+    if (m === 'GET' && (r = p.match(/^\/api\/ktpl\/(k[a-f0-9]{16})\/thumb$/))) {
+      const x = await one('SELECT thumb, ts FROM ktpl WHERE id=?', r[1]), mt = x && /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(x.thumb || ''); if (!mt) throw fail(404, 'Bulunamadı');
+      const etT = 'W/"kth-' + x.ts + '"'; if ((req.headers.get('if-none-match') || '') === etT) return new Response(null, { status: 304, headers: { ETag: etT } });
+      return new Response(Uint8Array.from(atob(mt[2]), c => c.charCodeAt(0)), { headers: { ...SEC, 'Content-Type': mt[1], ETag: etT, 'Cache-Control': url.searchParams.get('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=300' } });
     }
     if ((r = p.match(/^\/api\/ktpl\/(k[a-f0-9]{16})$/))) {
       if (m === 'GET') { const x = await one('SELECT 1 AS x FROM ktpl WHERE id=?', r[1]); const o = x && await R2.get('ktpl/' + r[1] + '.json'); if (!o) throw fail(404, 'Bulunamadı'); return raw(cleanJson(await o.text())); }
@@ -825,7 +832,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.13.4-mau';
+const APP_VERSION = '1.13.5-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
