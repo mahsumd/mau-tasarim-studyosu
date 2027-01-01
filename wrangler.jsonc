@@ -14,6 +14,9 @@
   "ai": { "binding": "AI" },
   // Cloudflare Images: arka plan kaldırma (BiRefNet, segment=foreground) ve yapay zekâ ile büyütme (ESRGAN, upscale=generate)
   "images": { "binding": "IMAGES" },
+  // Canlı birlikte düzenleme odaları (SQLite tabanlı Durable Object, ücretsiz planda kullanılabilir)
+  "durable_objects": { "bindings": [{ "name": "COLLAB", "class_name": "CollabRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CollabRoom"] }],
   "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   // Günlük temizlik (UTC 03:17): süresi dolmuş oturumlar, sıfırlama bağlantıları, hız sınırı kayıtları
   "triggers": { "crons": ["17 3 * * *"] },

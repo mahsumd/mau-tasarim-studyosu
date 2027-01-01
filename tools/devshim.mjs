@@ -42,6 +42,7 @@ const obj = (k, buf) => ({ key: k, size: buf.length, body: Readable.toWeb(Readab
 const R2 = {
   async put(k, v) { let b; if (typeof v === 'string') b = Buffer.from(v); else if (v instanceof ArrayBuffer) b = Buffer.from(v); else if (ArrayBuffer.isView(v)) b = Buffer.from(v.buffer, v.byteOffset, v.byteLength); else b = Buffer.from(await new Response(v).arrayBuffer()); fs.writeFileSync(fk(k), b); return { key: k, size: b.length }; },
   async get(k) { try { return obj(k, fs.readFileSync(fk(k))); } catch (e) { return null; } },
+  async head(k) { try { const s = fs.statSync(fk(k)); return { key: k, size: s.size }; } catch (e) { return null; } },
   async delete(k) { for (const x of [].concat(k)) try { fs.unlinkSync(fk(x)); } catch (e) { } },
   async list(o = {}) { const all = fs.readdirSync(R2D).map(decodeURIComponent).filter(k => !o.prefix || k.startsWith(o.prefix)).sort(); const st = +(o.cursor || 0), lim = Math.min(o.limit || 1000, 1000), sl = all.slice(st, st + lim); return { objects: sl.map(k => ({ key: k, size: fs.statSync(fk(k)).size })), truncated: st + lim < all.length, cursor: String(st + lim) }; }
 };
@@ -77,6 +78,8 @@ src = src.replace(/import SCHEMA from '\.\.\/migrations\/0001_init\.sql';/, 'con
 const tmp = path.join(DATA, 'worker.build.mjs'); fs.writeFileSync(tmp, src);
 const worker = (await import(pathToFileURL(tmp).href + '?v=' + Date.now())).default;
 const env = { DB: D1, FILES: R2, ASSETS }; for (const [k, v] of Object.entries(process.env)) if (/^(ADMIN_|ALLOW_SIGNUP|ALLOWED_DOMAINS|USER_QUOTA_MB|SMTP_|TRANSLATE_|BASE_URL|COOKIE_SECURE)/.test(k)) env[k] = v;
+// Canlı ortak çalışma: WebSocket burada taklit edilmez (testler tarayıcı tarafında CollabRoom sınıfını doğrudan çalıştırır)
+env.COLLAB = { idFromName: n => n, get: () => ({ fetch: async () => new Response("yerel taklitte WebSocket yok", { status: 501 }) }) };
 /* Test için sahte Workers AI (FAKE_AI=1). Gerçek modeller yalnızca Cloudflare'de çalışır. */
 /* Test için sahte Cloudflare Images bağlantısı: dönüşümleri kaydeder, görseli aynen geri verir */
 if (process.env.FAKE_AI) env.IMAGES = { calls: [], async info(st) { const b = new Uint8Array(await new Response(st).arrayBuffer()); return { width: b[16] * 16777216 + b[17] * 65536 + b[18] * 256 + b[19] || 100, height: b[20] * 16777216 + b[21] * 65536 + b[22] * 256 + b[23] || 100, format: 'image/png' }; },

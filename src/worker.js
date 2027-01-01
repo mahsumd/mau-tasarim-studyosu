@@ -305,10 +305,9 @@ function App(req, env, ctx, url) {
       const bytes = Uint8Array.from(atob(mt[2]), c => c.charCodeAt(0)); if (bytes.length > 15 * 1048576) throw fail(413, 'Görsel çok büyük (en çok 15 MB)');
       const mk = () => new Response(bytes).body;
       let info = null; try { info = await env.IMAGES.info(mk()); } catch (e) { throw fail(400, 'Görsel okunamadı'); }
-      let h = env.IMAGES.input(mk()), fmt = 'image/png';
-      if (op === 'bg') h = h.transform({ segment: 'foreground' });
-      else { const k = Math.max(1, Math.min(4, Math.round(+b.scale) || 2)), W = Math.min(6000, (info.width || 1000) * k), H = Math.min(6000, (info.height || 1000) * k); h = h.transform({ width: W, height: H, fit: { mode: 'contain', upscale: 'generate' } }); fmt = mt[1] === 'png' ? 'image/png' : 'image/jpeg'; }
-      let out; try { out = (await h.output({ format: fmt, ...(fmt === 'image/jpeg' ? { quality: 92 } : {}) })).response(); } catch (e) { throw fail(502, 'Görsel işlenemedi: ' + String(e && e.message || e).slice(0, 160)); }
+      const fmt = op === 'bg' || mt[1] === 'png' ? 'image/png' : 'image/jpeg', k = Math.max(1, Math.min(4, Math.round(+b.scale) || 2));
+      const once = () => { let h = env.IMAGES.input(mk()); h = op === 'bg' ? h.transform({ segment: 'foreground' }) : h.transform({ width: Math.min(6000, (info.width || 1000) * k), height: Math.min(6000, (info.height || 1000) * k), fit: { mode: 'contain', upscale: 'generate' } }); return h.output({ format: fmt, ...(fmt === 'image/jpeg' ? { quality: 92 } : {}) }); };
+      let out; for (let i = 0; i < 3 && !out; i++) { try { out = (await once()).response(); } catch (e) { const msg = String(e && e.message || e); if (i < 2 && /9529|busy|meşgul|timeout/i.test(msg)) { await new Promise(r => setTimeout(r, 1200 * (i + 1))); continue; } throw fail(502, /9529|busy/i.test(msg) ? 'Görsel işleme hizmeti şu an yoğun, birazdan tekrar deneyin' : 'Görsel işlenemedi: ' + msg.slice(0, 160)); } }
       const buf = new Uint8Array(await out.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
       await bump('imfx:' + day + ':' + op, 1, 35 * 864e5); await bump('imfx:u:' + u.id + ':' + day, 1, 3 * 864e5);
       return json(200, { src: 'data:' + fmt + ';base64,' + btoa(bin), w: info.width, h: info.height, op });
@@ -556,6 +555,28 @@ function App(req, env, ctx, url) {
       if (!(await okPw(String(b.old || ''), x.salt, x.hash))) throw fail(400, 'Mevcut şifre hatalı');
       const salt = rid(16); await DB.batch([DB.prepare('UPDATE users SET salt=?, hash=? WHERE id=?').bind(salt, await hashPw(nw, salt), u.id), DB.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').bind(u.id, await sha(getCookie(req, 'sid')))]); return json(200, { ok: true });
     }
+    // --- Canlı birlikte düzenleme: oda kodu ile aynı tasarımda çalışma (Durable Object: CollabRoom) ---
+    if (p === '/api/collab' && m === 'POST') { if (!env.COLLAB) throw fail(503, 'Canlı ortak çalışma bu kurulumda açık değil'); const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', rb = crypto.getRandomValues(new Uint8Array(8)); return json(200, { room: [...rb].map(x => A[x % 32]).join('') }); }
+    if ((r = p.match(/^\/api\/collab\/([A-Z2-9]{8})\/(ws|img)(?:\/([a-f0-9]{64}))?$/))) {
+      if (!env.COLLAB) throw fail(503, 'Canlı ortak çalışma bu kurulumda açık değil');
+      const [, room, what, hash] = r;
+      if (what === 'ws') {
+        if (req.headers.get('upgrade') !== 'websocket') throw fail(426, 'WebSocket bekleniyor');
+        const og = req.headers.get('origin'); if (og && og !== url.origin) throw fail(403, 'İstek reddedildi');
+        const h = new Headers(req.headers); h.set('x-collab-uid', u.id); h.set('x-collab-name', encodeURIComponent(u.name || u.email.split('@')[0]));
+        return env.COLLAB.get(env.COLLAB.idFromName(room)).fetch(new Request(req.url, { headers: h }));
+      }
+      const key = 'collab/' + room + '/' + (hash || '');
+      if (m === 'GET' && hash) { const o = await R2.get(key); if (!o) throw fail(404, 'Bulunamadı'); return new Response(o.body, { headers: { 'content-type': (o.httpMetadata && o.httpMetadata.contentType) || 'image/png', 'cache-control': 'private, max-age=604800, immutable' } }); }
+      if (m === 'POST' && !hash) {
+        const b = await readBody(req, 16 * 1048576), mt = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.src || '')); if (!mt) throw fail(400, 'Görsel gelmedi');
+        const bytes = Uint8Array.from(atob(mt[2]), c => c.charCodeAt(0)); if (bytes.length > 12 * 1048576) throw fail(413, 'Görsel çok büyük');
+        const hx = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('');
+        if (!(await R2.head(key + hx))) await R2.put(key + hx, bytes, { httpMetadata: { contentType: mt[1] }, customMetadata: { by: u.id, ts: String(now()) } });
+        return json(200, { url: '/api/collab/' + room + '/img/' + hx });
+      }
+      throw fail(405, 'Desteklenmeyen işlem');
+    }
     // --- Kişisel kayıtlar: yalnızca sahibi görür (gövde R2'de) ---
     if (m === 'GET' && p === '/api/items') return json(200, await all('SELECT kind,id,name,updated FROM items WHERE user_id=?', u.id));
     if ((r = p.match(/^\/api\/items\/([ptu])\/([\w.~:@+-]{1,200})$/))) {
@@ -782,7 +803,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.12.0-mau';
+const APP_VERSION = '1.13.0-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
@@ -866,6 +887,60 @@ function cleanOrg(o) {
 }
 const domainOk = (ST, email) => !ST.domains.length || ST.domains.some(d => email.endsWith('@' + d) || email.endsWith('.' + d));
 const LIBS = new Set(['pdf-lib.min.js', 'jszip.min.js', 'pdfjs.classic.js', 'pdf.worker.mjs', 'pptxgen.bundle.js', 'icons-fallback.js', 'smartcrop.js', 'colorthief.mjs', 'chroma.min.js', 'qr-code-styling.js', 'opentype.min.js', 'fontkit.umd.min.js']);
+
+/* Canlı birlikte düzenleme odası. Her öğe kendi anahtarında saklanır (e:<id>); sıra, zemin ve tuval boyutu "meta"da.
+   Çakışma kuralı: öğe düzeyinde "son yazan kazanır" — iki kişi aynı öğeyi aynı anda değiştirirse sunucuya son ulaşan kalır.
+   WebSocket "hibernation" ile çalışır: kimse yazmazken oda uyur, ücret işlemez. */
+export class CollabRoom {
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+  async fetch(req) {
+    if (req.headers.get('upgrade') !== 'websocket') return new Response('WebSocket bekleniyor', { status: 426 });
+    const uid = req.headers.get('x-collab-uid') || '', name = decodeURIComponent(req.headers.get('x-collab-name') || 'Misafir').slice(0, 60);
+    if (!uid) return new Response('Giriş gerekli', { status: 401 });
+    if (this.ctx.getWebSockets().length >= 24) return new Response('Oda dolu (en çok 24 kişi)', { status: 429 });
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair), peer = crypto.randomUUID().slice(0, 8);
+    const COL = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
+    const used = this.ctx.getWebSockets().map(w => (w.deserializeAttachment() || {}).color), color = COL.find(c => !used.includes(c)) || COL[Math.floor(Math.random() * COL.length)];
+    this.ctx.acceptWebSocket(server); server.serializeAttachment({ uid, name, peer, color });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  peers() { return this.ctx.getWebSockets().map(w => w.deserializeAttachment()).filter(Boolean).map(a => ({ peer: a.peer, name: a.name, color: a.color, uid: a.uid })); }
+  send(ws, o) { try { ws.send(JSON.stringify(o)); } catch (e) { } }
+  cast(o, except) { const s = JSON.stringify(o); for (const w of this.ctx.getWebSockets()) if (w !== except) { try { w.send(s); } catch (e) { } } }
+  async doc() {
+    const S = this.ctx.storage, meta = await S.get('meta'); if (!meta) return null;
+    const m = await S.list({ prefix: 'e:' }), els = {}; for (const [k, v] of m) els[k.slice(2)] = v;
+    return { ...meta, elements: (meta.order || []).map(id => els[id]).filter(Boolean) };
+  }
+  async apply(o) {
+    const S = this.ctx.storage, meta = (await S.get('meta')) || { order: [], v: 0 }, put = {}, del = [];
+    for (const e of (Array.isArray(o.els) ? o.els : []).slice(0, 400)) { if (!e || typeof e.id !== 'string' || e.id.length > 80) continue; const j = JSON.stringify(e); if (j.length > 1900000) continue; put['e:' + e.id] = e; }
+    for (const id of (Array.isArray(o.del) ? o.del : []).slice(0, 400)) if (typeof id === 'string') del.push('e:' + id);
+    if (Array.isArray(o.order)) meta.order = o.order.filter(x => typeof x === 'string').slice(0, 2000);
+    else { for (const k of Object.keys(put)) { const id = k.slice(2); if (!meta.order.includes(id)) meta.order.push(id); } meta.order = meta.order.filter(id => !del.includes('e:' + id)); }
+    if (typeof o.bg === 'string' && o.bg.length < 400000) meta.bg = o.bg;
+    if (+o.cw > 0 && +o.cw < 20000) meta.cw = +o.cw; if (+o.ch > 0 && +o.ch < 20000) meta.ch = +o.ch; if (o.px !== undefined) meta.px = +o.px || null;
+    if (typeof o.title === 'string') meta.title = o.title.slice(0, 120);
+    meta.v = (meta.v || 0) + 1; meta.ts = Date.now();
+    const keys = Object.keys(put); for (let i = 0; i < keys.length; i += 100) { const chunk = {}; keys.slice(i, i + 100).forEach(k => chunk[k] = put[k]); await S.put(chunk); }
+    for (let i = 0; i < del.length; i += 100) await S.delete(del.slice(i, i + 100));
+    await S.put('meta', meta); return meta.v;
+  }
+  async webSocketMessage(ws, raw) {
+    let o; try { o = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)); } catch (e) { return; }
+    const me = ws.deserializeAttachment() || {};
+    if (o.t === 'hello') {
+      let d = await this.doc(); if (!d && o.doc && Array.isArray(o.doc.elements)) { await this.apply({ els: o.doc.elements, order: o.doc.elements.map(e => e.id), bg: o.doc.bg, cw: o.doc.cw, ch: o.doc.ch, px: o.doc.px, title: o.doc.title }); d = await this.doc(); }
+      this.send(ws, { t: 'init', doc: d, you: { peer: me.peer, color: me.color, name: me.name }, peers: this.peers() });
+      this.cast({ t: 'join', peer: me.peer, name: me.name, color: me.color }, ws); return;
+    }
+    if (o.t === 'up') { const v = await this.apply(o); this.cast({ t: 'up', from: me.peer, v, els: o.els || [], del: o.del || [], order: o.order, bg: o.bg, cw: o.cw, ch: o.ch, px: o.px, title: o.title }, ws); this.send(ws, { t: 'ack', v, id: o.id }); return; }
+    if (o.t === 'cur') { this.cast({ t: 'cur', from: me.peer, x: +o.x || 0, y: +o.y || 0, sel: typeof o.sel === 'string' ? o.sel.slice(0, 80) : null }, ws); return; }
+    if (o.t === 'ping') this.send(ws, { t: 'pong' });
+  }
+  async webSocketClose(ws) { const me = ws.deserializeAttachment() || {}; try { ws.close(1000, 'bye'); } catch (e) { } this.cast({ t: 'leave', peer: me.peer }, ws); }
+  async webSocketError(ws) { const me = ws.deserializeAttachment() || {}; this.cast({ t: 'leave', peer: me.peer }, ws); }
+}
 
 export default {
   async fetch(req, env, ctx) {
