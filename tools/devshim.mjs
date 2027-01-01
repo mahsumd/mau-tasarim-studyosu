@@ -85,6 +85,7 @@ if (process.env.FAKE_AI) env.AI = { calls: [], async run(model, inp) {
   if (/flux/.test(model)) { this.last = inp; return { image: PX }; }
   if (/m2m100/.test(model)) return { translated_text: '[' + inp.target_lang + '] ' + inp.text };
   const sys = inp.messages[0].content, u0 = inp.messages[inp.messages.length - 1].content, u = typeof u0 === 'string' ? u0 : u0.map(x => x.text || '').join(' ');
+  if (/5 SOMUT öneri/.test(sys)) return { choices: [{ message: { content: '{"oneriler":[{"etiket":"Başlığı güçlendir","istem":"Başlığı büyüt ve kalınlaştır","neden":"Hiyerarşi zayıf"},{"etiket":"Kayıt çağrısı ekle","istem":"Alt kısma kısa bir kayıt çağrısı ekle: Kayıt için QR kodu okutun","neden":"Eylem çağrısı yok"},{"etiket":"<b>","istem":""}]}' } }] };
   if (/açık bir tasarımda değişiklik/.test(sys)) { const js = JSON.parse(u.slice(u.indexOf('Tasarım: ') + 9)); const tx = js.katmanlar.filter(k => k.t === 'text'), ph = js.katmanlar.find(k => k.t === 'fotograf'); const ops = [];
     if (tx[0]) ops.push({ op: 'set', id: tx[0].id, props: { fontSize: Math.round(tx[0].fontSize * 1.5), fontWeight: '800', text: tx[0].text + ' 2027', x: 99999 } });
     ops.push({ op: 'bg', value: '#0b2d66' }, { op: 'add', props: { text: 'Ücretsiz katılım', y: js.tuval.h - 60, fontSize: 18, fill: '#ffffff' } }, { op: 'set', id: 'yok_boyle_id', props: { fill: '#ff0000' } }, { op: 'set', id: tx[0] ? tx[0].id : 'x', props: { fill: 'kırmızı' } });

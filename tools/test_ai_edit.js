@@ -50,6 +50,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sc = await P.evaluate(async () => { const T = state.elements.find(e => e.type === 'text' && e.fill); const c0 = T.fill; const big = state.elements.find(e => e.type === 'svglayer' && e.width * e.height > state.canvas.width * state.canvas.height * 0.2 && /#[0-9a-f]{6}/i.test(e.markup || '')); const bc = (big.markup.match(/#[0-9a-f]{6}/i) || [])[0];
       await madiAiEdit.apply([{ op: 'recolor', from: c0, to: '#0b2d66' }, { op: 'recolor', from: bc, to: '#0b2d66' }], null, 'zemini lacivert yap'); return { textKept: state.elements.find(e => e.id === T.id).fill === c0, bigChanged: /#0b2d66/i.test(state.elements.find(e => e.id === big.id).markup) }; });
     ok('"zemini lacivert yap": yalnız zemin katmanları değişir, yazı renkleri korunur', sc.textKept && sc.bigChanged, JSON.stringify(sc));
+    // ---- öneriler ----
+    ok('eski "MAU Asistan" düğmesi görünmez', await P.evaluate(() => { const d = document.getElementById('mdiLaunchDock'); return !d || getComputedStyle(d).display === 'none'; }));
+    await P.evaluate(() => { try { deselect(); } catch (e) { } document.querySelector('#aiEditBar [data-x]').hidden = true; });
+    await P.click('#aiEditBar [data-sug]'); await P.waitForTimeout(300);
+    const sg = await P.evaluate(() => [...document.querySelectorAll('#aiEditBar [data-si]')].map(b => b.textContent));
+    ok('tasarıma göre öneriler: konuşmacı, arka plan fotoğrafı, metin, not, QR (tarih zaten var → önerilmez)', ['Konuşmacı ekle', 'Arka plan fotoğrafını değiştir', 'Metin ekle', 'Not ekle'].every(x => sg.some(s => s.includes(x))) && sg.some(s => /QR/.test(s)) && !sg.some(s => /Tarih, saat/.test(s)), sg.join(' | '));
+    await P.evaluate(() => [...document.querySelectorAll('#aiEditBar [data-si]')].find(b => /Konuşmacı ekle/.test(b.textContent)).click());
+    ok('"Konuşmacı ekle" küçük form açar (ad soyad + birim)', await P.evaluate(() => !document.querySelector('#aiEditBar [data-m]').hidden && document.querySelectorAll('#aiEditBar [data-m] input').length === 2));
+    await P.fill('#aiEditBar [data-fk="n"]', 'Prof. Dr. Ayşe Demir'); await P.fill('#aiEditBar [data-fk="r"]', 'Tarih Bölümü'); await P.click('#aiEditBar [data-mok]');
+    await P.waitForFunction(() => /✓/.test(document.querySelector('#aiEditBar [data-x]').textContent), null, { timeout: 20000 });
+    ok('form gönderilince yapay zekâ düzenlemesi uygulanır ve geri alınabilir', await P.evaluate(() => !!document.querySelector('#aiEditBar [data-undo]')));
+    const n0 = await P.evaluate(() => state.notes.length);
+    await P.click('#aiEditBar [data-sug]'); await P.evaluate(() => [...document.querySelectorAll('#aiEditBar [data-si]')].find(b => /Not ekle/.test(b.textContent)).click());
+    await P.fill('#aiEditBar [data-fk="n"]', 'Tarih kesinleşince güncellenecek'); await P.click('#aiEditBar [data-mok]'); await P.waitForTimeout(300);
+    ok('"Not ekle" ekip notu ekler (tasarıma basılmaz)', await P.evaluate(n => state.notes.length === n + 1 && /kesinleşince/.test(state.notes[state.notes.length - 1].text), n0));
+    await P.click('#aiEditBar [data-sug]'); await P.evaluate(() => [...document.querySelectorAll('#aiEditBar [data-si]')].find(b => /QR/.test(b.textContent)).click());
+    await P.fill('#aiEditBar [data-fk="u"]', 'kayit.artuklu.edu.tr'); await P.click('#aiEditBar [data-mok]'); await P.waitForTimeout(300);
+    ok('"QR ekle" sağ alta QR kod koyar', await P.evaluate(() => { const q = state.elements.find(e => e.type === 'qr'); return !!q && q.data === 'https://kayit.artuklu.edu.tr' && q.x > state.canvas.width / 2 && q.y > state.canvas.height / 2; }));
+    // seçime göre
+    await P.evaluate(() => { const t = state.elements.find(e => e.type === 'text' && /Mezopotamya/.test(e.text)); selectElement(t.id); });
+    await P.click('#aiEditBar [data-sug]'); await P.waitForTimeout(300);
+    const st = await P.evaluate(() => ({ h: document.querySelector('#aiEditBar .aie-h').textContent, b: [...document.querySelectorAll('#aiEditBar [data-si]')].map(b => b.textContent).join('|') }));
+    ok('yazı seçiliyken: Kısalt, Daha çarpıcı yaz, İngilizceye çevir', /Seçili yazı/.test(st.h) && /Kısalt/.test(st.b) && /çarpıcı/.test(st.b) && /İngilizce/.test(st.b), JSON.stringify(st));
+    await P.evaluate(() => { const ph = state.elements.find(e => e.type === 'photo'); selectElement(ph.id); }); await P.click('#aiEditBar [data-sug]'); await P.click('#aiEditBar [data-sug]'); await P.waitForTimeout(300);
+    await P.evaluate(() => [...document.querySelectorAll('#aiEditBar [data-si]')].find(b => /Yuvarlak kırp/.test(b.textContent)).click()); await P.waitForTimeout(300);
+    ok('fotoğraf seçiliyken "Yuvarlak kırp" çalışır', await P.evaluate(() => state.elements.some(e => e.type === 'photo' && e.shape === 'circle' && Math.abs(e.width - e.height) < 1)));
+    await P.evaluate(() => { try { deselect(); } catch (e) { } }); await P.waitForTimeout(800); await P.evaluate(() => document.getElementById('aiEditBar').classList.remove('open')); await P.click('#aiEditBar [data-sug]'); await P.waitForTimeout(300);
+    await P.click('#aiEditBar [data-ais]'); await P.waitForSelector('#aiEditBar [data-ai2]', { timeout: 15000 });
+    const ais = await P.evaluate(() => [...document.querySelectorAll('#aiEditBar [data-ai2]')].map(b => b.textContent));
+    ok('"Yapay zekâ önersin": tasarıma özel öneriler (geçersizler elenir)', ais.length === 2 && /Başlığı güçlendir/.test(ais[0]), ais.join('|'));
+    await P.screenshot({ path: '/tmp/rend/aisug.png' });
     // sunucu güvenliği
     const bad = await P.evaluate(async () => [(await fetch('/api/ai/edit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ prompt: '' }) })).status]);
     ok('boş istek 400', bad[0] === 400);

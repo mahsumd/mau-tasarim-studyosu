@@ -101,34 +101,118 @@
   function undoTo(base) { if (state.history[base]) { state.historyIndex = base + 1; try { undo(); } catch (e) { } } }
 
   /* ----- istem çubuğu ----- */
-  let bar = null, busy = false, lastUndo = null;
+  /* ----- bağlama göre öneriler: tasarımda ne var, ne eksik, ne seçili ----- */
+  const RX = { event: /söyleşi|seminer|panel|konferans|sempozyum|kongre|atölye|çalıştay|webinar|eğitim|toplantı|tören|konser|gösterim|yarışma/i,
+    date: /\b\d{1,2}\s*(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}/i, speaker: /\b(prof\.|doç\.|dr\.|öğr\.|arş\.|konuşmacı)/i };
+  function context() {
+    const els = state.elements, W = state.canvas.width, H = state.canvas.height, tx = els.filter(e => e.type === 'text').map(e => String(e.text || '')).join(' \n ');
+    const photos = els.filter(e => (e.type === 'photo' || e.type === 'image') && !/logo/i.test(e.name || '') && !/^logo_/.test(e.id)).sort((a, b) => b.width * b.height - a.width * a.height);
+    return { W, H, tx, event: RX.event.test(tx), date: RX.date.test(tx), speaker: RX.speaker.test(tx), qr: els.some(e => e.type === 'qr'), logo: els.some(e => /logo/i.test(e.name || '') || /^logo_/.test(e.id)), photo: photos[0] || null, notes: (state.notes || []).length, title: (els.filter(e => e.type === 'text').sort((a, b) => b.fontSize - a.fontSize)[0] || {}).text || '' };
+  }
+  const F = (k, label, ph, v) => ({ k, label, ph, v });
+  function suggestions(sel) {
+    const c = context(), L = [];
+    if (sel && sel.type === 'text') {
+      L.push({ i: '✂️', t: 'Kısalt', run: 'Seçili metni anlamını koruyarak kısalt' }, { i: '⚡', t: 'Daha çarpıcı yaz', run: 'Seçili metni daha çarpıcı ve akılda kalıcı yeniden yaz, uzunluğu koru' },
+        { i: '🔠', t: 'Büyüt ve kalınlaştır', run: 'Seçili metni belirgin biçimde büyüt ve kalınlaştır' }, { i: '🌐', t: 'İngilizceye çevir', run: 'Seçili metni doğal İngilizceye çevir' },
+        { i: '🎨', t: 'Rengini değiştir', form: [F('c', 'Hangi renk?', 'örn. altın sarısı, MAÜ bordo')], run: v => 'Seçili metnin rengini ' + v.c + ' yap; zeminde okunur kalsın' });
+    } else if (sel && (sel.type === 'photo' || sel.type === 'image')) {
+      L.push({ i: '🖼️', t: 'Fotoğrafı yapay zekâyla değiştir', form: [F('p', 'Yeni fotoğrafta ne olsun?', 'örn. gün batımında Mardin taş evleri', '')], act: v => photoSwap(sel, v.p) },
+        { i: '⭕', t: 'Yuvarlak kırp', act: () => { const s = Math.min(sel.width, sel.height); Object.assign(sel, { shape: 'circle', width: s, height: s, ar: 1 }); commit('Fotoğraf yuvarlak kırpıldı'); } },
+        { i: '🔲', t: 'Köşeleri yuvarlat', act: () => { sel.shape = 'rounded'; commit('Köşeler yuvarlatıldı'); } });
+    } else if (sel && (sel.type === 'svglayer' || sel.type === 'shape')) {
+      L.push({ i: '🎨', t: 'Rengini değiştir', form: [F('c', 'Hangi renk?', 'örn. lacivert, altın')], run: v => 'Seçili şeklin rengini ' + v.c + ' yap' });
+    }
+    if (c.event || c.speaker) L.push({ i: '🎤', t: c.speaker ? 'Konuşmacı ekle' : 'Konuşmacı ekle', form: [F('n', 'Ad soyad (unvanıyla)', 'örn. Prof. Dr. Ayşe Demir'), F('r', 'Birim / görev (isteğe bağlı)', 'örn. Tarih Bölümü')], run: v => 'Tasarıma konuşmacı bilgisini ekle: "' + v.n + '"' + (v.r ? ', altında küçük yazıyla "' + v.r + '"' : '') + '. Mevcut konuşmacı satırı varsa onun altına aynı stilde ekle; yoksa başlığın altına uygun boyutta yerleştir. Diğer öğelerle çakıştırma.' });
+    if (c.photo) L.push({ i: '🖼️', t: 'Arka plan fotoğrafını değiştir', form: [F('p', 'Yeni fotoğrafta ne olsun?', 'örn. kampüste öğrenciler, gün batımı', '')], act: v => photoSwap(c.photo, v.p) });
+    else L.push({ i: '🖼️', t: 'Fotoğraf ekle', act: () => { try { addPhoto('rect'); say('Fotoğraf çerçevesi eklendi: içine görsel sürükleyin ya da seçip “Fotoğrafı yapay zekâyla değiştir”i kullanın', 6000); } catch (e) { } } });
+    L.push({ i: '✏️', t: 'Metin ekle', form: [F('x', 'Eklenecek metin', 'örn. Katılım ücretsizdir')], run: v => 'Şu metni tasarıma uygun yere, mevcut stile uyumlu ve okunur biçimde ekle: "' + v.x + '". Diğer öğelerle çakıştırma.' });
+    if (!c.date && (c.event || c.speaker)) L.push({ i: '📅', t: 'Tarih, saat ve yer ekle', form: [F('d', 'Tarih', 'örn. 14 Mart 2027'), F('s', 'Saat', 'örn. 14.00'), F('y', 'Yer', 'örn. Kongre Merkezi')], run: v => 'Tasarıma etkinlik bilgisi ekle (ekle): ' + [v.d && 'tarih ' + v.d, v.s && 'saat ' + v.s, v.y && 'yer ' + v.y].filter(Boolean).join(', ') + '. Başlığın altına, okunur ve düzenli yerleştir.' });
+    if (!c.qr) L.push({ i: '🔳', t: c.event ? 'Kayıt için QR ekle' : 'QR kod ekle', form: [F('u', 'Bağlantı', 'örn. kayit.artuklu.edu.tr', 'https://www.artuklu.edu.tr')], act: v => qr(v.u) });
+    if (!c.logo) L.push({ i: '🏛️', t: 'MAÜ logosunu ekle', act: () => logo() });
+    L.push({ i: '📝', t: 'Not ekle', form: [F('n', 'Not (ekip için, tasarımda görünmez)', 'örn. Tarih kesinleşince güncellenecek')], act: v => note(v.n) });
+    L.push({ i: '🔍', t: 'Tasarımı değerlendir', act: () => { const b = document.getElementById('v3Crit'); if (b) b.click(); else if (window.madiPlus && madiPlus.critiqueDialog) madiPlus.critiqueDialog(); } });
+    return L;
+  }
+  /* yerel (yapay zekâsız) eylemler */
+  function commit(msg) { try { recordState(); } catch (e) { } try { renderAllElements(); renderLayersList(); } catch (e) { } if (msg) say(msg); }
+  function qr(u) {
+    u = String(u || '').trim(); if (!u) return; if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    addQr(u); const e = state.elements[state.elements.length - 1], s = Math.round(Math.min(state.canvas.width, state.canvas.height) * 0.2);
+    Object.assign(e, { width: s, height: s, x: state.canvas.width - s / 2 - Math.round(state.canvas.width * 0.06), y: state.canvas.height - s / 2 - Math.round(state.canvas.height * 0.1) });
+    commit('QR kod sağ alta eklendi; sürükleyerek yerini değiştirebilirsiniz');
+  }
+  function logo() { const b = document.getElementById('mkuBtn'); if (!b) return say('Kurum menüsü bulunamadı'); b.click(); setTimeout(() => { const x = document.querySelector('.mku-pop [data-a="logo"], .mku-menu [data-a="logo"]'); if (x) x.click(); else say('Kurum logosu menüden eklenemedi'); }, 120); }
+  function note(n) { n = String(n || '').trim(); if (!n) return; const W = state.canvas.width, H = state.canvas.height; state.notes = state.notes || []; state.notes.push({ id: 'n' + Date.now(), x: W - 30, y: 30, text: n, author: (function () { try { return localStorage.getItem('afisAuthor') || 'Ben'; } catch (e) { return 'Ben'; } })(), t: Date.now(), done: false }); commit('Not eklendi (Yorumlar bölümünde görünür, tasarıma basılmaz)'); }
+  async function photoSwap(e, pr) {
+    pr = String(pr || '').trim() || ('Cinematic photo for: ' + context().title); if (!e) return;
+    outMsg('<i class="aie-sp"></i> FLUX.2 yeni fotoğrafı üretiyor…', 'busy');
+    const base = begin(); lastUndo = base;
+    try { await apply([{ op: 'photo', id: e.id, prompt: pr }], m => outMsg('<i class="aie-sp"></i> ' + esc(m), 'busy')); finish(base); outMsg('✓ Fotoğraf değiştirildi <button type="button" data-undo>Geri al</button>', 'ok'); }
+    catch (er) { outMsg('⚠️ ' + esc(er.message), 'w'); }
+  }
+  let outMsg = () => { };
+
+  /* ----- istem çubuğu ----- */
+  let bar = null, busy = false, lastUndo = null, selNow = null, sugFor = '', aiSug = null;
   function mount() {
     if (bar || !document.getElementById('posterCanvas')) return;
     bar = document.createElement('div'); bar.id = 'aiEditBar'; bar.className = 'aie';
-    bar.innerHTML = `<form class="aie-f" autocomplete="off"><span class="aie-i" aria-hidden="true">✨</span><input data-p maxlength="800" placeholder="Yapay zekâ ile düzenle: başlığı büyüt, rengi değiştir…" aria-label="Yapay zekâ ile düzenle: isteğinizi yazın"><button type="submit" data-go aria-label="Uygula">Uygula</button></form>
-      <div class="aie-x" data-x hidden></div><div class="aie-s">${EX.map(x => `<button type="button" data-ex>${esc(x)}</button>`).join('')}</div>`;
+    bar.innerHTML = `<form class="aie-f" autocomplete="off"><span class="aie-i" aria-hidden="true">✨</span><input data-p maxlength="800" placeholder="Yapay zekâ ile düzenle: ne değişsin?" aria-label="Yapay zekâ ile düzenle: isteğinizi yazın"><button type="button" class="aie-sb" data-sug aria-label="Öneriler" title="Öneriler">💡<span>Öneriler</span></button><button type="submit" data-go aria-label="Uygula">Uygula</button></form>
+      <div class="aie-x" data-x hidden></div><div class="aie-s" data-s role="menu" aria-label="Öneriler"></div><div class="aie-m" data-m hidden></div>`;
     document.body.appendChild(bar);
-    const inp = bar.querySelector('[data-p]'), out = bar.querySelector('[data-x]');
-    inp.addEventListener('focus', () => bar.classList.add('open')); inp.addEventListener('input', () => bar.classList.remove('done'));
-    document.addEventListener('mousedown', e => { if (bar && !bar.contains(e.target) && !busy && !inp.value.trim()) bar.classList.remove('open'); });
+    const inp = bar.querySelector('[data-p]'), out = bar.querySelector('[data-x]'), sg = bar.querySelector('[data-s]'), mf = bar.querySelector('[data-m]');
+    outMsg = (h, k) => { out.hidden = false; out.className = 'aie-x' + (k === 'w' ? ' w' : ''); out.innerHTML = h; bar.classList.add('done'); clearTimeout(out.__t); if (k === 'ok') out.__t = setTimeout(() => { if (!bar.matches(':hover')) out.hidden = true; }, 12000); };
+    let list = [];
+    const render = () => {
+      const sel = selNow ? state.elements.find(e => e.id === selNow) : null; list = suggestions(sel); sugFor = (sel ? sel.id : '') + ':' + state.elements.length;
+      const head = sel ? `<div class="aie-h">${sel.type === 'text' ? 'Seçili yazı için' : sel.type === 'photo' || sel.type === 'image' ? 'Seçili fotoğraf için' : 'Seçili öğe için'}</div>` : '<div class="aie-h">Bu tasarım için öneriler</div>';
+      sg.innerHTML = head + list.map((s, i) => `<button type="button" data-si="${i}" role="menuitem"><span aria-hidden="true">${s.i}</span>${esc(s.t)}</button>`).join('') +
+        `<button type="button" class="ai" data-ais role="menuitem"><span aria-hidden="true">✨</span>Yapay zekâ önersin</button>` + (aiSug && aiSug.for === sugFor ? aiSug.list.map((s, i) => `<button type="button" class="ai2" data-ai2="${i}" title="${esc(s.why)}"><span aria-hidden="true">✨</span>${esc(s.label)}</button>`).join('') : '');
+    };
+    const openSug = () => { bar.classList.add('open'); bar.classList.remove('done'); mf.hidden = true; render(); };
+    bar.addEventListener('pointerdown', () => { if (!bar.classList.contains('open')) { try { const s = getSelectedElement(); selNow = s ? s.id : null; } catch (e) { } } }, true);
+    inp.addEventListener('focus', openSug); inp.addEventListener('input', () => { bar.classList.remove('done'); });
+    document.addEventListener('mousedown', e => { if (bar && !bar.contains(e.target) && !busy && !inp.value.trim() && mf.hidden) bar.classList.remove('open'); });
     inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.blur(); bar.classList.remove('open'); } e.stopPropagation(); });
-    bar.addEventListener('click', e => { const x = e.target.closest('[data-ex]'); if (x) { inp.value = x.textContent; inp.focus(); } const u = e.target.closest('[data-undo]'); if (u && lastUndo != null) { undoTo(lastUndo); lastUndo = null; say('Yapay zekâ değişikliği geri alındı'); out.hidden = true; } });
-    bar.querySelector('form').addEventListener('submit', async e => {
-      e.preventDefault(); const pr = inp.value.trim(); if (!pr || busy) return; busy = true; bar.classList.add('busy'); bar.querySelector('[data-go]').textContent = 'Düzenleniyor…'; out.hidden = false; out.className = 'aie-x'; bar.classList.add('done'); out.innerHTML = '<i class="aie-sp"></i> Yapay zekâ tasarımı inceliyor…';
+    const showForm = s => {
+      mf.hidden = false; sg.classList.add('hid');
+      mf.innerHTML = `<b>${s.i} ${esc(s.t)}</b>${s.form.map(f => `<label>${esc(f.label)}<input data-fk="${f.k}" placeholder="${esc(f.ph)}" value="${esc(f.v || '')}"></label>`).join('')}<div class="aie-mb"><button type="button" data-mx>Vazgeç</button><button type="button" class="p" data-mok>Uygula</button></div>`;
+      const first = mf.querySelector('input'); first && first.focus(); mf.__s = s;
+      mf.querySelectorAll('input').forEach(x => x.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); mf.querySelector('[data-mok]').click(); } if (ev.key === 'Escape') mf.querySelector('[data-mx]').click(); }));
+    };
+    const exec = async (s, v) => {
+      mf.hidden = true; sg.classList.remove('hid'); bar.classList.remove('open');
+      if (s.act) { try { await s.act(v || {}); } catch (er) { say(er.message, 5000); } selNow = null; return; }
+      const pr = typeof s.run === 'function' ? s.run(v || {}) : s.run; return run(pr, s.t);
+    };
+    bar.addEventListener('click', async e => {
+      const si = e.target.closest('[data-si]'); if (si) { const s = list[+si.dataset.si]; if (!s) return; if (s.form) showForm(s); else exec(s); return; }
+      if (e.target.closest('[data-sug]')) { if (bar.classList.contains('open') && mf.hidden) bar.classList.remove('open'); else openSug(); return; }
+      if (e.target.closest('[data-mx]')) { mf.hidden = true; sg.classList.remove('hid'); return; }
+      if (e.target.closest('[data-mok]')) { const s = mf.__s, v = {}; mf.querySelectorAll('[data-fk]').forEach(x => { v[x.dataset.fk] = x.value.trim(); }); const need = s.form[0]; if (!v[need.k] && !need.v && !/photo|fotoğraf/i.test(s.t)) { mf.querySelector('input').focus(); return; } exec(s, v); return; }
+      if (e.target.closest('[data-ais]')) { const b = e.target.closest('[data-ais]'); b.disabled = true; b.innerHTML = '<i class="aie-sp"></i> Tasarım inceleniyor…'; try { const r = await api('POST', '/ai/suggest', { w: state.canvas.width, h: state.canvas.height, els: layers() }); aiSug = { for: sugFor, list: r.list }; } catch (er) { say(er.message, 5000); } render(); return; }
+      const a2 = e.target.closest('[data-ai2]'); if (a2 && aiSug) { const s = aiSug.list[+a2.dataset.ai2]; if (s) { bar.classList.remove('open'); run(s.prompt, s.label); } return; }
+      const u = e.target.closest('[data-undo]'); if (u && lastUndo != null) { undoTo(lastUndo); lastUndo = null; say('Yapay zekâ değişikliği geri alındı'); out.hidden = true; }
+    });
+    async function run(pr, label) {
+      if (!pr || busy) return; busy = true; bar.classList.add('busy'); bar.querySelector('[data-go]').textContent = 'Düzenleniyor…'; outMsg('<i class="aie-sp"></i> Yapay zekâ ' + (label ? '“' + esc(label) + '” için ' : '') + 'tasarımı inceliyor…', 'busy');
       try {
-        const sel = (typeof getSelectedElement === 'function' && getSelectedElement()) || null;
+        let sel = null; try { sel = getSelectedElement() || (selNow && state.elements.find(e => e.id === selNow)) || null; } catch (e) { }
         const r = await api('POST', '/ai/edit', { prompt: pr, w: state.canvas.width, h: state.canvas.height, bg: typeof state.canvas.background === 'string' ? state.canvas.background : '', els: layers(), sel: sel ? sel.id : '' });
-        if (!r.ops.length) { out.className = 'aie-x w'; out.innerHTML = esc(r.note || 'Bu istek için değiştirilecek bir şey bulunamadı. Farklı ifade etmeyi deneyin.'); }
+        if (!r.ops.length) outMsg(esc(r.note || 'Bu istek için değiştirilecek bir şey bulunamadı. Farklı ifade etmeyi deneyin.'), 'w');
         else {
           try { deselect(); } catch (er) { }
           const base = begin(); lastUndo = base;
-          const n = await apply(r.ops, m => { out.innerHTML = '<i class="aie-sp"></i> ' + esc(m); }, pr);
-          finish(base);
-          out.innerHTML = `✓ ${esc(r.note || n + ' değişiklik uygulandı')} <button type="button" data-undo>Geri al</button>`; inp.value = ''; clearTimeout(out.__t); out.__t = setTimeout(() => { if (!bar.matches(':hover')) out.hidden = true; }, 12000);
+          const n = await apply(r.ops, m => outMsg('<i class="aie-sp"></i> ' + esc(m), 'busy'), pr);
+          finish(base); outMsg(`✓ ${esc(r.note || n + ' değişiklik uygulandı')} <button type="button" data-undo>Geri al</button>`, 'ok'); inp.value = '';
         }
-      } catch (er) { out.className = 'aie-x w'; out.textContent = '⚠️ ' + er.message; }
-      busy = false; bar.classList.remove('busy'); bar.querySelector('[data-go]').textContent = 'Uygula';
-    });
+      } catch (er) { outMsg('⚠️ ' + esc(er.message), 'w'); }
+      busy = false; bar.classList.remove('busy'); bar.querySelector('[data-go]').textContent = 'Uygula'; selNow = null;
+    }
+    bar.querySelector('form').addEventListener('submit', e => { e.preventDefault(); run(inp.value.trim()); });
+    bar.__render = () => { if (bar.classList.contains('open') && mf.hidden) { const sel = selNow; const k = (sel || '') + ':' + state.elements.length; if (k !== sugFor) render(); } };
+    bar.__run = run;
   }
   /* yalnızca editörde ve yapay zekâ açıkken görünür */
   let AIOK = null;
@@ -139,6 +223,7 @@
     const inEd = !document.body.classList.contains('home-open') && !document.querySelector('.aid-ov,.mdt-ai') && !document.body.classList.contains('presenting');
     if (bar.hidden === inEd) bar.hidden = !inEd;
     if (inEd) place();
+    if (inEd && !busy) { try { const s = getSelectedElement(); if (s) selNow = s.id; else if (!bar.contains(document.activeElement)) selNow = null; } catch (e) { } if (bar.__render) bar.__render(); }
   }
   /* üst çubuğun boş ortasına yerleşir: proje adı ile geri al düğmesi arasına */
   function place() {
@@ -167,15 +252,22 @@
 .aie.open .aie-f{border-color:#8f1860;box-shadow:0 0 0 3px #8f186040,0 10px 30px #0006}
 .aie-i{font-size:15px}.aie-f input{flex:1;min-width:0;background:none;border:0;outline:none;color:#fafafa;font:13.5px Inter,system-ui,sans-serif}.aie-f input::placeholder{color:#a1a1aa}
 .aie-f button{height:30px;padding:0 14px;border:0;border-radius:999px;background:#8f1860;color:#fff;font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer;flex:none}.aie-f button:hover{background:#a8236f}.aie.busy .aie-f button{opacity:.7;cursor:progress}
-.aie-s{display:none;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center}.aie.open .aie-s{display:flex}.aie.busy .aie-s,.aie.done .aie-s{display:none}
+.aie-s{display:none;flex-wrap:wrap;gap:6px;margin-top:8px;padding:10px;border-radius:14px;background:#18181bf2;border:1px solid #3f3f46;box-shadow:0 12px 30px #0006;max-height:min(60vh,420px);overflow:auto}.aie.open .aie-s{display:flex}.aie.busy .aie-s,.aie.done .aie-s,.aie-s.hid{display:none!important}
+.aie-h{flex-basis:100%;font-size:11px;font-weight:700;color:#a1a1aa;text-transform:uppercase;letter-spacing:.06em;margin:0 2px 2px}
+.aie-s button{display:inline-flex;align-items:center;gap:6px}.aie-s button span{font-size:13px}.aie-s button.ai{border-color:#8f1860;color:#fff;background:#8f186033}.aie-s button.ai2{border-color:#8f186099;background:#8f18601a}.aie-s button:disabled{opacity:.7}
+.aie-sb{display:inline-flex!important;align-items:center;gap:5px;background:#27272a!important;border:1px solid #3f3f46!important;color:#fafafa!important;font-weight:600!important}.aie-sb:hover{border-color:#8f1860!important}
+.aie-m{margin-top:8px;padding:12px 14px;border-radius:14px;background:#18181bf7;border:1px solid #8f1860;box-shadow:0 12px 30px #0006;display:flex;flex-direction:column;gap:8px}.aie-m[hidden]{display:none}
+.aie-m b{font-size:13px}.aie-m label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#a1a1aa;font-weight:600}.aie-m input{height:34px;border-radius:9px;border:1px solid #3f3f46;background:#0f0f11;color:#fafafa;padding:0 10px;font:13px Inter,system-ui,sans-serif}.aie-m input:focus{outline:2px solid #8f1860;outline-offset:0}
+.aie-mb{display:flex;justify-content:flex-end;gap:8px}.aie-mb button{height:32px;padding:0 14px;border-radius:9px;border:1px solid #3f3f46;background:#27272a;color:#fafafa;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer}.aie-mb button.p{background:#8f1860;border-color:#8f1860}
+html:not(.dark) .aie-s,html:not(.dark) .aie-m{background:#fffffff7;border-color:#d4d4d8}html:not(.dark) .aie-m input{background:#fff;color:#18181b;border-color:#d4d4d8}html:not(.dark) .aie-sb{background:#f4f4f5!important;color:#18181b!important;border-color:#d4d4d8!important}
 .aie-s button{height:28px;padding:0 11px;border-radius:999px;border:1px solid #3f3f46;background:#18181bf0;color:#e4e4e7;font:12px Inter,system-ui,sans-serif;cursor:pointer}.aie-s button:hover{border-color:#8f1860}
 .aie-x[hidden]{display:none!important}.aie.sub .aie-f{height:34px}.aie.sub .aie-f button{height:26px}.aie-x{margin-top:8px;padding:7px 8px 7px 14px;flex-wrap:nowrap!important;border-radius:12px;background:#18181bf2;border:1px solid #3f3f46;color:#e4e4e7;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 8px 24px #0005}.aie-x.w{border-color:#a16207;color:#fde68a}
-.aie-x button{margin-left:auto;height:26px;padding:0 10px;border-radius:8px;border:1px solid #52525b;background:#27272a;color:#fafafa;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.aie-x button{margin-left:auto;white-space:nowrap;flex:none;height:26px;padding:0 10px;border-radius:8px;border:1px solid #52525b;background:#27272a;color:#fafafa;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .aie-sp{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #52525b;border-top-color:#fafafa;animation:aiesp .8s linear infinite}@keyframes aiesp{to{transform:rotate(360deg)}}
 html:not(.dark) .aie-f{background:#ffffffeb;border-color:#d4d4d8;color:#18181b}html:not(.dark) .aie-f input{color:#18181b}html:not(.dark) .aie-f input::placeholder{color:#71717a}
 html:not(.dark) .aie-s button,html:not(.dark) .aie-x{background:#fffffff2;border-color:#d4d4d8;color:#27272a}
 .aie.mob{left:50%!important;top:auto!important;bottom:74px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px))!important}.aie.mob .aie-s,.aie.mob .aie-x{position:absolute;bottom:46px;left:0;right:0}.aie-s,.aie-x{position:relative}
 @media (prefers-reduced-motion:reduce){.aie-sp{animation:none}}`;
   document.head.appendChild(css);
-  window.madiAiEdit = { apply, layers, refit, mount };
+  window.madiAiEdit = { apply, layers, refit, mount, suggestions, context, run: (p, l) => bar && bar.__run && bar.__run(p, l) };
 })();

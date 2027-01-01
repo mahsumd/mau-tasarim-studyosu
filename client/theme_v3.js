@@ -373,3 +373,5 @@ html:not(.dark) #v3AddPage{background:#ffffffcc;border-color:#d4d4d8;color:#5252
   document.head.appendChild(css);
   window.madiThemeV3 = { drawQa, ctxBar };
 })();
+/* eski kural tabanlı "MAU Asistan" düğmesi kaldırıldı: yerini editördeki Yapay Zekâ ile düzenle + Öneriler aldı */
+(function () { try { const st = document.createElement('style'); st.id = 'v3NoMdi'; st.textContent = '#mdiLaunchDock,#mdiAiLaunch{display:none!important}'; document.head.appendChild(st); } catch (e) { } })();

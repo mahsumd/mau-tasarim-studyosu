@@ -269,6 +269,15 @@ function App(req, env, ctx, url) {
       const cl = (v, n) => String(v == null ? '' : v).replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
       return json(200, { title: cl(j.title, 120), sub: cl(j.sub, 200), date: cl(j.date, 60), time: cl(j.time, 30), place: cl(j.place, 120), speakers: (Array.isArray(j.speakers) ? j.speakers : []).map(x => cl(x, 80)).filter(Boolean).slice(0, 4), org: cl(j.org, 120), mood: cl(j.mood, 30), visual: cl(j.visual, 300) });
     }
+    if (m === 'POST' && p === '/api/ai/suggest') {   // açık tasarıma özel, uygulanabilir 5 öneri
+      await aiGate('t'); const b = await readBody(req, 400000), els = (Array.isArray(b.els) ? b.els : []).slice(0, 90);
+      const layer = JSON.stringify({ tuval: { w: Math.round(+b.w) || 500, h: Math.round(+b.h) || 500 }, katmanlar: els }).replace(/[<>`]/g, '').slice(0, 20000);
+      const sys = 'Sen Mardin Artuklu Üniversitesi kurumsal iletişim biriminde kıdemli bir sanat yönetmenisin. Sana açık bir tasarımın katman listesi veriliyor. Bu tasarımı daha etkili, okunur ve profesyonel yapacak 5 SOMUT öneri üret. Her öneri tek tıkla bir tasarım yapay zekâsına verilecek bir düzenleme talimatı olsun (yazı değiştirme, boyut, renk, hizalama, yeni kısa metin ekleme, zemin rengi, fotoğrafı değiştirme gibi); genel tavsiye yazma. Tasarımda olmayan tarih, isim, rakam uydurma. Etiket en çok 5 kelime olsun. YALNIZCA şu JSON nesnesini döndür: {"oneriler":[{"etiket":"kısa düğme yazısı","istem":"yapay zekâya verilecek net Türkçe talimat","neden":"tek cümle gerekçe"}]}';
+      const out = await chat(sys, 'Tasarım: ' + layer, 900, 0.6);
+      await aiCount('t', 'suggest', 20); const j = jsonOf(out), arr = j && Array.isArray(j.oneriler) ? j.oneriler : []; if (!arr.length) throw fail(502, 'Öneri üretilemedi, tekrar deneyin');
+      const cl = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, k);
+      return json(200, { list: arr.slice(0, 6).map(x => ({ label: cl(x && x.etiket, 50), prompt: cl(x && x.istem, 400), why: cl(x && x.neden, 200) })).filter(x => x.label && x.prompt) });
+    }
     if (m === 'POST' && p === '/api/ai/edit') {   // istemle düzenleme: açık tasarımın katmanlarını okuyup işlem listesi döndürür
       await aiGate('t'); const b = await readBody(req, 400000), pr = String(b.prompt || '').trim().slice(0, 800); if (!pr) throw fail(400, 'Ne değişsin? İsteğinizi yazın');
       const W = Math.round(+b.w) || 500, H = Math.round(+b.h) || 500, els = (Array.isArray(b.els) ? b.els : []).slice(0, 90);
@@ -727,7 +736,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.10.0-mau';
+const APP_VERSION = '1.11.0-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
