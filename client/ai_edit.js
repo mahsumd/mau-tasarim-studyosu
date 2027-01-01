@@ -38,7 +38,8 @@
   }
   const clampIn = e => { const W = state.canvas.width, H = state.canvas.height; if (e.width > W) e.width = W; e.x = Math.max(e.width / 2 - W * 0.02, Math.min(W * 1.02 - e.width / 2, e.x)); e.y = Math.max(-e.height / 2 + 4, Math.min(H + e.height / 2 - 4, e.y)); };
 
-  async function apply(ops, onPhoto) {
+  async function apply(ops, onPhoto, prompt) {
+    const P = String(prompt || '').toLocaleLowerCase('tr-TR'), bgOnly = /zemin|arka ?plan|\bfon\b/.test(P) && !/yazı|metin|vurgu|tüm|bütün|hepsi|her şey|palet/.test(P), textOk = /yazı|metin|başlık|font|harf/.test(P);
     const byId = id => state.elements.find(e => e.id === id); let n = 0; const photos = [], fonts = new Set();
     for (const o of ops) {
       if (o.op === 'set') { const e = byId(o.id); if (!e || e.locked) continue; const p = o.props || {};
@@ -50,7 +51,9 @@
         if (textish && (p.text !== undefined || p.fontSize !== undefined || p.fontFamily || p.fontWeight || p.width !== undefined || p.lh !== undefined || p.letterSpacing !== undefined) && p.height === undefined) e.__refit = 1;
         if (e.type === 'photo' && (p.width !== undefined || p.height !== undefined)) e.ar = e.width / e.height;
         clampIn(e); n++; }
-      else if (o.op === 'recolor') { const f = o.from.toLowerCase(), t = o.to, re = new RegExp(f.replace('#', '#'), 'gi'); const list = o.id ? [byId(o.id)].filter(Boolean) : state.elements;
+      else if (o.op === 'recolor') { const f = o.from.toLowerCase(), t = o.to, re = new RegExp(f, 'gi'), Wc = state.canvas.width, Hc = state.canvas.height;
+        // kapsam: yalnız zemin istendiyse büyük zemin katmanları; yazı rengi ancak istekte yazı geçiyorsa değişir
+        const list = o.id ? [byId(o.id)].filter(Boolean) : state.elements.filter(e => (e.type !== 'text' || textOk) && (!bgOnly || (e.type !== 'text' && (e.width * e.height >= Wc * Hc * 0.2 || /zemin|panel|örtü|bant|arka/i.test(e.name || '')))));
         list.forEach(e => { let hit = 0; ['fill', 'stroke', 'borderColor'].forEach(k => { if (typeof e[k] === 'string' && e[k].toLowerCase() === f) { e[k] = t; hit = 1; } }); const src = e.type === 'svglayer' ? mk(e) : ''; if (src && re.test(src)) { re.lastIndex = 0; e.markup = src.replace(re, t); e.ref = 'X_ai_' + Math.random().toString(36).slice(2, 11); hit = 1; } re.lastIndex = 0; if (hit) n++; });
         if (!o.id && typeof state.canvas.background === 'string' && new RegExp(f, 'i').test(state.canvas.background)) { state.canvas.background = state.canvas.background.replace(new RegExp(f, 'gi'), t); n++; } }
       else if (o.op === 'bg') { state.canvas.background = o.value; n++; }
@@ -119,7 +122,7 @@
         else {
           try { deselect(); } catch (er) { }
           const base = begin(); lastUndo = base;
-          const n = await apply(r.ops, m => { out.innerHTML = '<i class="aie-sp"></i> ' + esc(m); });
+          const n = await apply(r.ops, m => { out.innerHTML = '<i class="aie-sp"></i> ' + esc(m); }, pr);
           finish(base);
           out.innerHTML = `✓ ${esc(r.note || n + ' değişiklik uygulandı')} <button type="button" data-undo>Geri al</button>`; inp.value = ''; clearTimeout(out.__t); out.__t = setTimeout(() => { if (!bar.matches(':hover')) out.hidden = true; }, 12000);
         }
