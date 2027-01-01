@@ -26,19 +26,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.click('#hSb [data-g="cal"]'); await p.waitForSelector('.mpl-cal .mpl-day');
     ok('kenar çubuğundaki Takvim özel günler takvimini açar', (await p.$$('.mpl-cal .mpl-day')).length > 30);
     await p.click('.mpl-cal [data-d="1"][data-f="ig"]');
-    await p.waitForSelector('.mdt-ai [data-f="title"]');
-    await p.waitForFunction(() => /doldurdu/.test((document.querySelector('.mpl-aib') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => { });
-    const f = await p.evaluate(() => ({ t: document.querySelector('.mdt-ai [data-f="title"]').value, raw: document.querySelector('.mdt-ai [data-f="raw"]').value, b: (document.querySelector('.mpl-aib') || {}).textContent, sp: document.querySelector('.mdt-ai [data-f="speakers"]').value, n: document.querySelectorAll('.mpl-filled').length }));
-    ok('özel günden tasarım asistanı açılır, yapay zekâ alanları doldurur', /Mardin Artuklu/.test(f.raw) && f.t === 'Yapay Zekâ ve Eğitim Semineri' && /doldurdu/.test(f.b) && f.n >= 3, JSON.stringify(f));
-    await p.waitForFunction(() => document.querySelectorAll('.mdt-ai [data-ai="grid"] > *').length > 0, null, { timeout: 30000 }).catch(() => { });
-    ok('asistan önerileri üretildi', await p.evaluate(() => document.querySelectorAll('.mdt-ai [data-ai="grid"] > *').length > 0));
-    await p.evaluate(() => document.querySelector('.mdt-ai [data-ai="close"]').click());
+    await p.waitForSelector('.aid-ov [data-t]');
+    await p.waitForFunction(() => /konsept hazır/.test((document.querySelector('.aid-st') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => { });
+    const f = await p.evaluate(() => ({ raw: document.querySelector('.aid-ov [data-t]').value, n: document.querySelectorAll('.aid-c .aid-pv img').length }));
+    ok('özel günden yapay zekâ tasarım stüdyosu açılır ve konseptleri tasarlar', /Mardin Artuklu/.test(f.raw) && f.n >= 3, JSON.stringify(f));
+    await p.evaluate(() => document.querySelector('.aid-ov [data-x]').click());
     ok('unvan sıralayıcı (protokol)', await p.evaluate(() => madiPlus.sortSpeakers(['Arş. Gör. Ali Kaya', 'Doç. Dr. Can Er', 'Prof. Dr. Ece Ak', 'Dr. Öğr. Üyesi Su Al']).join('|') === 'Prof. Dr. Ece Ak|Doç. Dr. Can Er|Dr. Öğr. Üyesi Su Al|Arş. Gör. Ali Kaya'));
     // haberden afiş
     await p.evaluate(() => madiPlus.newsDialog()); await p.fill('.mpl-md [data-n]', "Üniversitemiz Edebiyat Fakültesi tarafından 14 Mart 2027 saat 10.00'da Kongre Merkezi'nde panel düzenlenecek. Konuşmacı Prof. Dr. Ali Yılmaz.");
-    await p.click('.mpl-md [data-go]'); await p.waitForSelector('.mdt-ai [data-f="title"]');
-    const nf = await p.evaluate(() => document.querySelector('.mdt-ai [data-f="fmt"]').value); ok('haber metninden afiş: asistan seçilen biçimde açılır', nf === 'ig', nf);
-    await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('.mdt-ai [data-ai="close"]').click());
+    await p.click('.mpl-md [data-go]'); await p.waitForSelector('.aid-ov [data-fm]');
+    const nf = await p.evaluate(() => document.querySelector('.aid-ov [data-fm]').value); ok('haber metninden afiş: stüdyo seçilen biçimde açılır', nf === 'ig', nf);
+    await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('.aid-ov [data-x]').click());
     // editör
     await p.evaluate(async () => { await startNewDesign({ w: 1080, h: 1350 }, { title: 'Sertifika' }); try { window.__madiHome.hide(); } catch (e) { } });
     await p.waitForTimeout(1500); await p.evaluate(() => document.querySelectorAll('.mdu-tour').forEach(x => x.remove()));   // ilk açılış turu

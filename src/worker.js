@@ -269,6 +269,30 @@ function App(req, env, ctx, url) {
       const cl = (v, n) => String(v == null ? '' : v).replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
       return json(200, { title: cl(j.title, 120), sub: cl(j.sub, 200), date: cl(j.date, 60), time: cl(j.time, 30), place: cl(j.place, 120), speakers: (Array.isArray(j.speakers) ? j.speakers : []).map(x => cl(x, 80)).filter(Boolean).slice(0, 4), org: cl(j.org, 120), mood: cl(j.mood, 30), visual: cl(j.visual, 300) });
     }
+    if (m === 'POST' && p === '/api/ai/design') {   // sanat yönetmeni: istekten 4 farklı tasarım konsepti
+      await aiGate('t'); const b = await readBody(req, 60000), text = String(b.text || '').trim().slice(0, 2000); if (!text) throw fail(400, 'İstek metni boş');
+      const fmt = DZ_FMT.includes(b.fmt) ? b.fmt : 'ig', n = Math.max(2, Math.min(6, Math.round(+b.n) || 4));
+      const photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 90).map(x => [String(x && x.k || '').replace(/[^a-z0-9_]/g, '').slice(0, 24), String(x && x.d || '').replace(/[<>"`\n]/g, ' ').slice(0, 90)]).filter(x => x[0]);
+      const lays = DZ_LAY.filter(l => !l[2] || l[2].includes(fmt));
+      const sys = 'Sen Mardin Artuklu Üniversitesi Kurumsal İletişim Koordinatörlüğü için çalışan, ödüllü bir sanat yönetmeni ve metin yazarısın. Kullanıcının isteğinden ' + n + ' FARKLI tasarım konsepti üret. Her konsept farklı bir yerleşim, farklı bir renk paleti ve farklı bir yaratıcı yaklaşım kullansın (ör. biri fotoğraf ağırlıklı, biri tipografik, biri grafik/simge odaklı). Türkçe metinleri sen yaz: kısa, çarpıcı, kurumsal, yazım kurallarına uygun. İstekte olmayan tarih, saat, yer, kişi adı veya rakam UYDURMA; bilinmeyen alanı boş bırak (başlık, etiket ve alt başlık gibi yaratıcı metinleri ise sen üret).\n' +
+        'YERLEŞİMLER (anahtar: ne zaman / kullandığı alanlar):\n' + lays.map(l => '- ' + l[0] + ': ' + l[1]).join('\n') +
+        '\nPALETLER: bordo (MAÜ kurumsal bordo, varsayılan), lacivert, gece (siyah-altın), tas (krem Mardin taşı), beyaz (sade beyaz), zumrut (yeşil).' +
+        '\nSİMGELER (icon yerleşimi için): ' + DZ_ICON.join(', ') + '.' +
+        '\nFOTOĞRAF: fotoğraf kullanan yerleşimlerde "photo" alanına ya kütüphaneden bir anahtar yaz ("stock:anahtar") ya da yeni görsel için İngilizce, yazısız, 1 cümlelik sinematik bir tarif yaz ("new:..."). Kütüphane: ' + photos.map(x => x[0] + ' (' + x[1] + ')').join('; ') +
+        '\nYALNIZCA şu biçimde geçerli JSON döndür, başka hiçbir şey yazma: {"concepts":[{"layout":"","palette":"","name":"2-4 kelimelik konsept adı","why":"tasarım kararının tek cümlelik gerekçesi","tag":"","title":"","sub":"","date":"","time":"","place":"","speaker":"","role":"","num":"","unitw":"","day":"","month":"","icon":"","big":false,"items":[],"photo":""}]}. items: info/checklist için kısa metin dizisi; agenda için [["09:30","Oturum","ayrıntı"]]; stat için [["11","Fakülte"]]. Biçim: ' + fmt + '.';
+      const out = await chat(sys, text, 2600, 0.75);
+      await aiCount('t', 'design', 40); const j = jsonOf(out);
+      const arr = j && Array.isArray(j.concepts) ? j.concepts : []; if (!arr.length) throw fail(502, 'Yapay zekâ tasarım önerisi üretemedi, tekrar deneyin');
+      const cl = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, k), LK = lays.map(l => l[0]), PK = ['bordo', 'lacivert', 'gece', 'tas', 'beyaz', 'zumrut'];
+      const concepts = arr.slice(0, n).map(c => {
+        c = c || {}; const lay = LK.includes(c.layout) ? c.layout : LK[0];
+        const items = (Array.isArray(c.items) ? c.items : []).slice(0, 7).map(x => Array.isArray(x) ? x.slice(0, 3).map(y => cl(y, 90)) : cl(x, 120)).filter(x => Array.isArray(x) ? x[0] || x[1] : x);
+        let photo = cl(c.photo, 400); if (/^stock:/.test(photo)) { const k = photo.slice(6).replace(/[^a-z0-9_]/g, ''); photo = photos.some(x => x[0] === k) ? 'stock:' + k : ''; } else if (/^new:/.test(photo)) photo = 'new:' + photo.slice(4).replace(/["]/g, '').trim().slice(0, 300); else photo = photo ? 'new:' + photo.slice(0, 300) : '';
+        return { layout: lay, palette: PK.includes(c.palette) ? c.palette : 'bordo', name: cl(c.name, 60), why: cl(c.why, 240), tag: cl(c.tag, 80), title: cl(c.title, 140), sub: cl(c.sub, 260), date: cl(c.date, 60), time: cl(c.time, 30), place: cl(c.place, 120), speaker: cl(c.speaker, 90), role: cl(c.role, 90), num: cl(c.num, 12), unitw: cl(c.unitw, 12), day: cl(c.day, 4), month: cl(c.month, 14), icon: DZ_ICON.includes(c.icon) ? c.icon : '', big: !!c.big, items, photo };
+      }).filter(c => c.title || c.num);
+      if (!concepts.length) throw fail(502, 'Yapay zekâ tasarım önerisi üretemedi, tekrar deneyin');
+      return json(200, { concepts, fmt });
+    }
     if (m === 'POST' && p === '/api/ai/text') {
       const b = await readBody(req, 40000), op = String(b.op || ''), text = String(b.text || '').trim().slice(0, 4000), tone = TONES[b.tone] || '';
       const OPS = { duzelt: 'Metindeki yazım, noktalama ve dil bilgisi hatalarını Türk Dil Kurumu kurallarına göre düzelt; anlamı ve üslubu değiştirme.', kisalt: 'Metni anlamını koruyarak yaklaşık yarı uzunluğa kısalt.', resmi: 'Metni bir üniversitenin resmî kurumsal diline uygun, saygılı ve akıcı biçimde yeniden yaz.', carpici: 'Metni sosyal medya için daha çarpıcı, enerjik ve akılda kalıcı yeniden yaz; abartma, emoji kullanma.', baslik: 'Bu metin için 3 farklı kısa ve çarpıcı Türkçe afiş başlığı öner (en çok 7 kelime). Her birini ayrı satıra yaz, açıklama ekleme.', slogan: 'Bu metin için 3 farklı kısa Türkçe slogan öner. Her birini ayrı satıra yaz, açıklama ekleme.', ingilizce: 'Metni doğal ve akıcı İngilizceye çevir.', aciklama: 'Bu afiş/duyuru için Instagram ve LinkedIn paylaşımına uygun, 2-3 cümlelik Türkçe açıklama metni ve sonunda 3-5 uygun hashtag yaz.',
@@ -637,7 +661,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.8.0-mau';
+const APP_VERSION = '1.9.0-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
@@ -668,6 +692,39 @@ const STYLES = {
   retro: ['Retro baskı', 'retro risograph print style, halftone texture, limited ink palette']
 };
 const TONES = { resmi: 'resmî ve saygılı', samimi: 'sıcak ve samimi', enerjik: 'enerjik ve heyecan verici', akademik: 'akademik ve bilgilendirici', kisa: 'çok kısa ve net' };
+/* sanat yönetmeni kataloğu: yerleşim anahtarı, tarif, uygun biçimler (boşsa hepsi) */
+const DZ_FMT = ['ig', 'kare', 'story', 'a4', 'sunum', 'belge', 'yt', 'kart', 'banner'];
+const DZ_LAY = [
+  ['editorial', 'tam sayfa fotoğraf + koyu örtü + büyük serif başlık; etkinlik, haber, kongre / tag,title,sub,date,time,place,photo', ['ig', 'kare', 'story', 'a4']],
+  ['split', 'yarı fotoğraf yarı renk paneli, kurumsal duyuru / tag,title,sub,speaker,date,time,place,photo', ['ig', 'kare', 'story', 'a4']],
+  ['typo', 'fotoğrafsız, dev dar büyük harf başlık (1-3 kelime) + tarih kutusu; kampanya, özel gün / tag,title,sub,date("12 Mayıs 2027"),time,place', ['ig', 'kare', 'story', 'a4']],
+  ['elegant', 'krem zemin, altın çift çerçeve, zarif serif; davet, tören, tebrik / tag,title,sub,date,time,place,photo(isteğe bağlı)', ['ig', 'kare', 'story', 'a4']],
+  ['pattern', 'Selçuklu yıldızı deseni ve ortada madalyon; resmî/geleneksel / tag,title,sub,date,time,place', ['ig', 'kare', 'story', 'a4']],
+  ['speaker', 'yuvarlak konuşmacı portresi + ad-unvan + konu; söyleşi, seminer / tag,speaker,role,title,date,time,place', ['ig', 'kare', 'story', 'a4']],
+  ['duotone', 'fotoğraf üstüne kurum rengi örtü, ortalı beyaz başlık ve bilgi hapı / tag,title,sub,date,time,place,photo', ['ig', 'kare', 'story', 'a4']],
+  ['quote', 'büyük tırnak ve söz; alıntı paylaşımı / title(söz),speaker(söz sahibi),role,photo(isteğe bağlı)', ['ig', 'kare', 'story']],
+  ['kandil', 'gece göğü, hilal ve yıldızlar; kandil, bayram, dinî gün / tag,title,sub,photo(isteğe bağlı gece)', ['ig', 'kare', 'story', 'a4']],
+  ['announce', 'fotoğrafsız resmî duyuru, rozet ve bilgi kutusu / tag,title,sub,date,time,place', ['ig', 'kare', 'story', 'a4']],
+  ['info', 'numaralı 3-4 maddelik bilgi kartı, rehber / tag,title,items', ['ig', 'kare', 'story', 'a4']],
+  ['anma', 'siyah-beyaz sade anma / tag,title,sub,photo', ['ig', 'kare', 'story', 'a4']],
+  ['arch', 'sivri Mardin kemeri biçimli fotoğraf penceresi; kültür, miras, zarif etkinlik / tag,title,sub,date,time,place,photo', ['ig', 'kare', 'story', 'a4', 'sunum', 'yt']],
+  ['stat', 'dev rakam; başarı, istatistik, sıralama / tag,num,title,sub,items([["11","Fakülte"]]),photo(isteğe bağlı)', ['ig', 'kare', 'story', 'a4', 'sunum']],
+  ['countdown', 'halka içinde geri sayım / tag("…e Son"),num,unitw("GÜN"/"SAAT"),title,date,place', ['ig', 'kare', 'story', 'a4']],
+  ['agenda', 'saat saat program akışı / tag,title,date,place,items([["09:30","Oturum","ayrıntı"]])', ['ig', 'kare', 'story', 'a4']],
+  ['bauhaus', 'modern geometrik şekiller, genç ve enerjik; topluluk, şenlik, atölye / tag,title,sub,date,time,place', ['ig', 'kare', 'story', 'a4']],
+  ['checklist', 'onay işaretli şart listesi; başvuru, ilan / tag,title,items,date(son başvuru),place(bağlantı),photo(isteğe bağlı)', ['ig', 'kare', 'story', 'a4']],
+  ['minimal', 'İsviçre tarzı sade ızgara, büyük başlık; akademik, seminer / num(ör. "04"),tag,title,sub,date,time,place,photo(isteğe bağlı)', ['ig', 'kare', 'story', 'a4']],
+  ['calendar', 'takvim yaprağı ve dev gün numarası; önemli gün / day,month,tag,title,sub', ['ig', 'kare', 'story', 'a4']],
+  ['burst', 'ışın demeti, konfeti ve madalyon; kutlama, bayram / tag,title,date,sub', ['ig', 'kare', 'story', 'a4']],
+  ['icon', 'büyük vektör simge; farkındalık günü, kavramsal duyuru / icon,date,title,sub,big(true: dev köşe silueti)', ['ig', 'kare', 'story', 'a4']],
+  ['slideCover', 'sunum kapağı: solda başlık sağda fotoğraf / tag,title,sub,speaker,photo', ['sunum']],
+  ['slideSection', 'sunum bölüm sayfası / num("01"),title,sub', ['sunum']],
+  ['thumb', 'YouTube küçük resmi, dev başlık / tag,title,speaker,photo', ['yt']],
+  ['banner', 'web manşeti / tag,title,date,place,photo', ['banner']],
+  ['certificate', 'katılım/başarı belgesi / tag(belge türü),title(etkinlik),sub,speaker(ad soyad),date', ['belge']],
+  ['badge', 'yaka kartı / tag(rol),title(etkinlik),speaker,role,date,place', ['kart']]
+];
+const DZ_ICON = ['globe', 'drop', 'book', 'note', 'olive', 'heart', 'pulse', 'tulip', 'nib', 'mic', 'radio', 'infinity', 'wheat', 'flame', 'paw', 'candle', 'ribbon', 'scales', 'pi', 'ring', 'balloon', 'care', 'ayyildiz', 'sun'];
 const AI_DEF = { text: '@cf/google/gemma-4-26b-a4b-it', text2: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', vision: '@cf/google/gemma-4-26b-a4b-it', vision2: '@cf/meta/llama-4-scout-17b-16e-instruct', image: '@cf/black-forest-labs/flux-2-dev', translate: '@cf/meta/m2m100-1.2b' };
 const aiModels = env => ({ text: env.AI_TEXT_MODEL || AI_DEF.text, text2: env.AI_TEXT_MODEL2 || AI_DEF.text2, vision: env.AI_VISION_MODEL || AI_DEF.vision, vision2: env.AI_VISION_MODEL2 || AI_DEF.vision2, image: env.AI_IMAGE_MODEL || AI_DEF.image, translate: env.AI_TRANSLATE_MODEL || AI_DEF.translate });
 const cleanDomains = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[\s,;]+/)).map(d => String(d).trim().toLowerCase().replace(/^@/, '')).filter(d => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))].slice(0, 20);

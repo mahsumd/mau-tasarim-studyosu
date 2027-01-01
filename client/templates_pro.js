@@ -889,7 +889,7 @@
     ['dun-gon-1', '5 Aralık — Dünya Gönüllüler Günü', 'dun', 'kare', 'burst', 'zumrut', '', { tag: '5 Aralık', title: 'Dünya Gönüllüler Günü', date: 'Teşekkürler', sub: 'Zamanını ve emeğini paylaşan tüm gönüllülerimize', seed: 5 }],
     ['dun-ih-1', '10 Aralık — İnsan Hakları Günü', 'dun', 'ig', 'icon', 'lacivert', '', { icon: 'scales', ic: '#e7c66a', date: '10 Aralık', title: 'İnsan Hakları Günü', sub: 'Onur ve haklar bakımından herkes eşit doğar.' }],
     ['dun-arp-1', '18 Aralık — Dünya Arapça Günü', 'dun', 'ig', 'elegant', 'tas', 'elyazma', { tag: '18 Aralık', title: 'Dünya Arapça Günü', sub: 'اليوم العالمي للغة العربية' }],
-    ['dun-gun-1', 'Dünya Günü — Güneş', 'dun', 'kare', 'icon', 'bordo', '', { icon: 'sun', ic: '#f7c948', date: '20 Haziran', title: 'Yaz Gündönümü', sub: 'Yılın en uzun gününde güneş kampüste' }],
+    ['dun-gun-1', 'Yaz Gündönümü — Güneş', 'dun', 'kare', 'icon', 'bordo', '', { icon: 'sun', ic: '#f7c948', date: '21 Haziran', title: 'Yaz Gündönümü', sub: 'Yılın en uzun gününde güneş kampüste' }],
     ['gun-hic-1', 'Hicri Yılbaşı', 'gun', 'ig', 'kandil', 'lacivert', '', { tag: 'Hicri Yeni Yıl', title: 'Hicri Yılbaşınız Mübarek Olsun', sub: 'Yeni yılın tüm insanlığa huzur ve barış getirmesini dileriz.' }],
     ['gun-asr-1', 'Aşure Günü — Kutlama', 'gun', 'kare', 'burst', 'tas', '', { tag: 'Bereket ve Paylaşma', title: 'Aşure Günü', date: 'Hayırlı olsun', sub: 'Komşuluğun, paylaşmanın ve dayanışmanın tatlı günü', seed: 8 }],
     ['gun-yil-2', 'Yeni Yıl — Kutlama', 'gun', 'ig', 'burst', 'gece', '', { tag: 'Mutlu Yıllar', title: 'Yeni Yılınız Kutlu Olsun', date: '1 Ocak', sub: 'Sağlık, huzur ve başarı dolu bir yıl dileriz.', seed: 101 }]
@@ -981,6 +981,49 @@
     });
     setTimeout(() => { const u = m.querySelector('[data-use]'); u && u.focus(); }, 30);
   }
+
+  /* ---------------- yaklaşan önemli günler ---------------- */
+  // sabit günler: ay-gün → şablon anahtarları
+  const FIXED = { '1-1': ['gun-yil-2', 'gun-kut-4'], '1-10': ['mil-gaz-1'], '2-4': ['dun-kan-1'], '2-6': ['mil-dep-1'], '2-11': ['dun-kadbil-1'], '2-13': ['dun-rad-1'], '2-21': ['dun-anadil-1', 'dun-anadil-2'],
+    '3-8': ['gun-8m-1'], '3-12': ['mil-ist-1', 'mil-ist-2'], '3-14': ['mil-tip-1', 'mil-tip-2', 'dun-pi-1'], '3-18': ['mil-18-2', 'gun-anma-1'], '3-21': ['mil-nev-1', 'mil-nev-2', 'dun-siir-1'], '3-22': ['dun-su-1', 'dun-su-2'], '3-27': ['dun-tiy-1'],
+    '4-2': ['dun-otz-1'], '4-7': ['dun-sag-1'], '4-22': ['dun-dun-1', 'dun-dun-2'], '4-23': ['mil-23-2', 'gun-kut-1', 'dun-kit-1', 'dun-kit-2'], '5-1': ['mil-may-1'], '5-3': ['dun-bas-1'], '5-9': ['dun-avr-1'], '5-18': ['sos-muze-1'],
+    '5-19': ['mil-19-2', 'gun-kut-2'], '5-21': ['dun-kul-1'], '5-29': ['mil-fet-1', 'mil-fet-2'], '6-5': ['gun-cev-1'], '6-21': ['dun-muz-1', 'dun-muz-2', 'dun-gun-1'], '7-15': ['gun-15-1'], '7-24': ['mil-bas-1'],
+    '8-12': ['dun-gen-1'], '8-30': ['mil-30-2', 'gun-30-1'], '9-8': ['dun-oku-1'], '9-21': ['dun-bar-1'], '9-26': ['mil-dil-1'], '9-27': ['dun-tur-1'], '10-1': ['gun-kah-1'], '10-4': ['dun-hay-1', 'dun-hay-2'],
+    '10-10': ['dun-ruh-1'], '10-16': ['dun-gid-1', 'dun-gid-2'], '10-29': ['mil-29-3', 'mil-29-4', 'gun-29-1', 'gun-29-2'], '11-10': ['mil-10-2', 'gun-10-1'], '11-14': ['dun-diy-1'], '11-20': ['dun-coc-1'],
+    '11-24': ['mil-ogr-2', 'mil-ogr-3', 'gun-kut-3'], '11-25': ['dun-kad-1'], '12-3': ['dun-eng-1'], '12-5': ['dun-gon-1'], '12-10': ['dun-ih-1'], '12-18': ['dun-arp-1'] };
+  const FLBL = { '1-1': 'Yeni Yıl', '1-10': 'Çalışan Gazeteciler Günü', '2-4': 'Dünya Kanser Günü', '2-6': 'Depremde kaybettiklerimizi anma', '2-11': 'Bilimde Kadınlar ve Kız Çocukları Günü', '2-13': 'Dünya Radyo Günü', '2-21': 'Uluslararası Anadili Günü',
+    '3-8': 'Dünya Kadınlar Günü', '3-12': 'İstiklal Marşı’nın Kabulü', '3-14': 'Tıp Bayramı · Matematik Günü', '3-18': 'Çanakkale Zaferi', '3-21': 'Nevruz · Dünya Şiir Günü', '3-22': 'Dünya Su Günü', '3-27': 'Dünya Tiyatro Günü',
+    '4-2': 'Otizm Farkındalık Günü', '4-7': 'Dünya Sağlık Günü', '4-22': 'Dünya Günü', '4-23': 'Ulusal Egemenlik ve Çocuk Bayramı · Kitap Günü', '5-1': 'Emek ve Dayanışma Günü', '5-3': 'Basın Özgürlüğü Günü', '5-9': 'Avrupa Günü', '5-18': 'Müzeler Günü',
+    '5-19': 'Gençlik ve Spor Bayramı', '5-21': 'Kültürel Çeşitlilik Günü', '5-29': 'İstanbul’un Fethi', '6-5': 'Dünya Çevre Günü', '6-21': 'Dünya Müzik Günü · Yaz Gündönümü', '7-15': 'Demokrasi ve Millî Birlik Günü', '7-24': 'Gazeteciler ve Basın Bayramı',
+    '8-12': 'Uluslararası Gençlik Günü', '8-30': 'Zafer Bayramı', '9-8': 'Dünya Okuryazarlık Günü', '9-21': 'Dünya Barış Günü', '9-26': 'Türk Dil Bayramı', '9-27': 'Dünya Turizm Günü', '10-1': 'Dünya Kahve Günü', '10-4': 'Hayvanları Koruma Günü',
+    '10-10': 'Dünya Ruh Sağlığı Günü', '10-16': 'Dünya Gıda Günü', '10-29': 'Cumhuriyet Bayramı', '11-10': 'Atatürk’ü Anma Günü', '11-14': 'Dünya Diyabet Günü', '11-20': 'Dünya Çocuk Hakları Günü',
+    '11-24': 'Öğretmenler Günü', '11-25': 'Kadına Yönelik Şiddete Karşı Mücadele Günü', '12-3': 'Dünya Engelliler Günü', '12-5': 'Dünya Gönüllüler Günü', '12-10': 'İnsan Hakları Günü', '12-18': 'Dünya Arapça Günü' };
+  // hicrî takvime bağlı günler (Diyanet dinî günler takvimi); yeni yıl eklendikçe genişletilir
+  const REL = { 2027: [['1-4', 'Miraç Kandili', ['gun-kan-1']], ['1-22', 'Berat Kandili', ['gun-kan-2']], ['2-8', 'Ramazan başlangıcı', ['gun-ram-1', 'kart-dav-4', 'kart-dav-2']], ['3-5', 'Kadir Gecesi', ['gun-kan-3']],
+    ['3-9', 'Ramazan Bayramı', ['gun-bay-1', 'gun-bay-3']], ['5-16', 'Kurban Bayramı', ['gun-bay-2', 'gun-bay-4']], ['6-6', 'Hicrî Yılbaşı', ['gun-hic-1']], ['6-15', 'Aşure Günü', ['gun-asr-1']], ['8-13', 'Mevlid Kandili', ['gun-mev-1']],
+    ['12-2', 'Regaip Kandili', ['gun-kan-4']], ['12-24', 'Miraç Kandili', ['gun-kan-1']]] };
+  const nthSunday = (y, mo, n) => { const d = new Date(y, mo - 1, 1); const first = 1 + ((7 - d.getDay()) % 7); return new Date(y, mo - 1, first + 7 * (n - 1)); };
+  const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  function upcoming(days, now) {
+    now = now || new Date(); const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), out = [], names = {};
+    T.forEach(t => { names[t[0]] = t; });
+    const add = (dt, label, keys) => { const dd = Math.round((dt - t0) / 864e5); if (dd < 0 || dd > days) return; const ks = keys.filter(k => names[k]); if (ks.length) out.push({ dt, dd, label, keys: ks }); };
+    for (const y of [t0.getFullYear(), t0.getFullYear() + 1]) {
+      Object.entries(FIXED).forEach(([md, keys]) => { const [mo, d] = md.split('-').map(Number); add(new Date(y, mo - 1, d), FLBL[md] || '', keys); });
+      add(nthSunday(y, 5, 2), 'Anneler Günü', ['mil-ann-1', 'mil-ann-2', 'mil-ann-3']); add(nthSunday(y, 6, 3), 'Babalar Günü', ['mil-bab-1']);
+      (REL[y] || []).forEach(([md, lbl, keys]) => { const [mo, d] = md.split('-').map(Number); add(new Date(y, mo - 1, d), lbl, keys); });
+    }
+    return out.sort((a, b) => a.dt - b.dt);
+  }
+  function upcomingHtml() {
+    if (FILT.cat || FILT.q || FILT.fmt) return '';
+    const up = upcoming(30); if (!up.length) return '';
+    const byId = {}; KT.forEach(t => { byId[t.id] = t; });
+    const rows = up.map(u => { const list = u.keys.map(k => byId[kid('tp:' + k)]).filter(Boolean); if (!list.length) return ''; const when = u.dd === 0 ? 'Bugün' : u.dd === 1 ? 'Yarın' : u.dd + ' gün sonra';
+      return `<div class="tp-u"><div class="tp-ud"><b>${u.dt.getDate()}</b><span>${AYLAR[u.dt.getMonth()]}</span></div><div class="tp-ui"><strong>${esc(u.label)}</strong><em class="${u.dd <= 3 ? 'soon' : ''}">${when}</em><div class="tp-ul">${cards(list.slice(0, 4), 'tp-uk')}</div></div></div>`; }).filter(Boolean);
+    if (!rows.length) return '';
+    return `<div class="tp-up" aria-label="Yaklaşan önemli günler"><div class="tp-uh"><b>📅 Yaklaşan önemli günler</b><span>Önümüzdeki 30 gün · paylaşımınızı şimdiden hazırlayın</span></div><div class="tp-us">${rows.slice(0, 8).join('')}</div></div>`;
+  }
   function cards(list, cls) {
     return list.map(t => `<button type="button" class="${cls}" data-kt="${t.id}" title="${esc(t.name)}"><span class="im" style="aspect-ratio:${Math.round(t.w)}/${Math.round(t.h)};background-image:url('${esc(t.thumb || '')}')"></span><b>${esc(t.name)}</b><small>${esc(t.cat || 'Genel')}</small></button>`).join('');
   }
@@ -994,6 +1037,7 @@
     const list = KT.filter(t => (!FILT.cat || (t.cat || 'Genel') === FILT.cat) && (!FILT.fmt || fmtOf(t) === FILT.fmt) && (!q || (t.name + ' ' + t.cat).toLocaleLowerCase('tr-TR').includes(q)));
     const fmts = [...new Set(KT.map(fmtOf))];
     sec.innerHTML = `<div class="tp-h"><div><h2>MAÜ Premium Şablonlar</h2><p>Kurum kimliğine uygun, özgün fotoğraflı ${KT.length} şablon · yapay zekâ fotoğrafları FLUX.2 ile üretildi</p></div><label class="tp-s"><input data-tq placeholder="Şablon ara…" value="${esc(FILT.q)}" aria-label="Premium şablonlarda ara"></label></div>
+      ${upcomingHtml()}
       <div class="tp-c" role="tablist"><button type="button" data-tc="" class="${FILT.cat ? '' : 'on'}">Tümü <i>${KT.length}</i></button>${cats.map(c => `<button type="button" data-tc="${esc(c)}" class="${FILT.cat === c ? 'on' : ''}">${esc(c)} <i>${KT.filter(t => (t.cat || 'Genel') === c).length}</i></button>`).join('')}</div>
       <div class="tp-f">${['', ...fmts].map(f => `<button type="button" data-tf="${f}" class="${FILT.fmt === f ? 'on' : ''}">${FMTN[f] || f}</button>`).join('')}</div>
       <div class="tp-g">${cards(list, 'tp-k') || '<p class="tp-e">Bu filtreyle şablon yok.</p>'}</div>`;
@@ -1055,6 +1099,15 @@ html.tp-has #home #hKt{display:none!important}
 #tpProEd .tp-eg{columns:2;column-gap:8px}.tp-ek{margin-bottom:8px;border-radius:10px}.tp-ek b,.tp-ek small{display:none}
 #tpProEd .tp-more{width:100%;height:30px;border:1px solid #27272a;border-radius:9px;background:transparent;color:#d4d4d8;font-size:12px;cursor:pointer}
 .tp-log{max-height:180px;overflow:auto;background:#0a0a0b;border:1px solid #27272a;border-radius:10px;padding:10px;font:11.5px/1.5 ui-monospace,monospace;color:#a1a1aa;white-space:pre-wrap}
+.tp-up{margin:0 0 18px;padding:14px;border:1px solid #27272a;border-radius:16px;background:linear-gradient(135deg,#8f18601f,transparent 60%)}
+.tp-uh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}.tp-uh b{font-size:14.5px}.tp-uh span{font-size:12px;color:#a1a1aa}
+.tp-us{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.tp-u{display:flex;gap:10px;flex:none;scroll-snap-align:start;background:#18181b;border:1px solid #27272a;border-radius:14px;padding:10px;max-width:520px}
+.tp-ud{display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;flex:none;border-radius:10px;background:#8f1860;color:#fff}.tp-ud b{font:700 24px/1 Oswald,Inter,sans-serif}.tp-ud span{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.tp-ui{display:flex;flex-direction:column;gap:4px;min-width:0}.tp-ui strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tp-ui em{font-style:normal;font-size:11.5px;color:#a1a1aa}.tp-ui em.soon{color:#f0abcb;font-weight:700}
+.tp-ul{display:flex;gap:6px;margin-top:2px}.tp-uk{display:block;border:0;padding:0;background:none;cursor:pointer;width:78px;text-align:left;color:inherit}.tp-uk .im{display:block;width:78px;max-height:110px;border-radius:8px;background-size:cover;background-position:center top;background-color:#0a0a0b}
+.tp-uk b,.tp-uk small{display:none}.tp-uk:hover .im,.tp-uk:focus-visible .im{outline:2px solid #8f1860;outline-offset:1px}
+html:not(.dark) .tp-up{border-color:#e4e4e7}html:not(.dark) .tp-u{background:#fff;border-color:#e4e4e7}html:not(.dark) .tp-ui em{color:#71717a}
 html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;border-color:#e4e4e7}html:not(.dark) .tp-k b{color:#18181b}
 @media (max-width:760px){#tpPro .tp-h{flex-direction:column;align-items:stretch}#tpPro .tp-s input{width:100%}#tpPro .tp-g{columns:2;column-gap:10px}}
 `;
@@ -1069,5 +1122,5 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     } catch (e) { }
   }
   setInterval(loop, 700); loop();
-  window.madiTplPro = { T, IMGS, F, P, L, Builder, buildAll, buildOne, publishAll, renderThumb, loadGallery, placeholder, kid, fontsReady, stockMap };
+  window.madiTplPro = { upcoming, T, IMGS, F, P, L, Builder, buildAll, buildOne, publishAll, renderThumb, loadGallery, placeholder, kid, fontsReady, stockMap };
 })();
