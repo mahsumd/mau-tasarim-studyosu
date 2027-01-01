@@ -285,8 +285,11 @@ function App(req, env, ctx, url) {
         for (i++; i < t.length; i++) { const ch = t[i]; if (q) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') q = false; continue; } if (ch === '"') { q = true; continue; }
           if (ch === '{') { if (d === 0) st = i; d++; } else if (ch === '}') { d--; if (d === 0 && st >= 0) { try { ops.push(JSON.parse(t.slice(st, i + 1))); } catch (e) { } st = -1; } } else if (ch === ']' && d === 0) break; }
         const nm = /"note"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t); return ops.length ? { ops, note: nm ? nm[1] : '' } : null; };
-      const ask = async temp => { const o = await chat(sys, 'İstek: ' + pr + '\nTasarım: ' + layer, 3200, temp); const jj = jsonOf(o); return jj && Array.isArray(jj.ops) ? jj : salvage(o); };
-      let j = await ask(0.3); if (!j) j = await ask(0.1);
+      const um = 'İstek: ' + pr + '\nTasarım: ' + layer, good = o => { const jj = jsonOf(o); return jj && Array.isArray(jj.ops) ? jj : null; };
+      let o1 = '', o2 = '', j = null;
+      try { o1 = await chat(sys, um, 2600, 0.2); j = good(o1); } catch (e) { if (e.code === 503) throw e; }
+      if (!j && AI_MODELS.text2) { try { o2 = aiText(await aiRun(AI_MODELS.text2, { messages: [{ role: 'system', content: sys }, { role: 'user', content: um }], max_tokens: 2600, temperature: 0.1 })); j = good(o2); } catch (e) { if (e.code === 503) throw e; } }
+      if (!j) j = salvage(o2) || salvage(o1);
       await aiCount('t', 'edit', 30); if (!j) throw fail(502, 'Yapay zekâ yanıtı anlaşılamadı, isteği daha kısa adımlara bölüp tekrar deneyin');
       const HEXC = /^#[0-9a-f]{6}$/i, num = (v, a, z) => Number.isFinite(+v) ? Math.max(a, Math.min(z, +v)) : undefined, str = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').slice(0, k);
       const props = (o, add) => { o = o && typeof o === 'object' ? o : {}; const r = {};
@@ -295,7 +298,8 @@ function App(req, env, ctx, url) {
         if (HEXC.test(String(o.fill))) r.fill = String(o.fill); if (['left', 'center', 'right'].includes(o.textAlign)) r.textAlign = o.textAlign;
         for (const [k, a, z] of [['x', -W, W * 2], ['y', -H, H * 2], ['width', 4, W * 2], ['height', 4, H * 2], ['opacity', 0, 1], ['rotation', -360, 360], ['letterSpacing', -10, 40], ['lh', 0.7, 2.5]]) if (o[k] != null && num(o[k], a, z) !== undefined) r[k] = num(o[k], a, z);
         Object.keys(r).forEach(k => r[k] === undefined && delete r[k]); return r; };
-      const ops = (Array.isArray(j.ops) ? j.ops : []).slice(0, 60).map(o => { o = o || {}; const id = String(o.id || '');
+      const wantDel = /\b(sil|silin|kaldır|çıkar|at\b|yok et|gizle|temizle)/i.test(pr), wantAdd = /\b(ekle|yaz|koy|ilave|ekleyin|yerleştir|oluştur)/i.test(pr);
+      const ops0 = (Array.isArray(j.ops) ? j.ops : []).slice(0, 60).map(o => { o = o || {}; const id = String(o.id || '');
         if (o.op === 'set' && ids.has(id)) { const pp = props(o.props); return Object.keys(pp).length ? { op: 'set', id, props: pp } : null; }
         if (o.op === 'recolor' && HEXC.test(String(o.from)) && HEXC.test(String(o.to))) return { op: 'recolor', from: String(o.from), to: String(o.to), id: ids.has(id) ? id : '' };
         if (o.op === 'bg') { const v = String(o.value || ''); if (HEXC.test(v) || /^linear-gradient\([#0-9a-zA-Z%,.\s()-]{4,300}\)$/.test(v)) return { op: 'bg', value: v }; return null; }
@@ -303,6 +307,14 @@ function App(req, env, ctx, url) {
         if (o.op === 'add') { const pp = props(o.props, true); return pp.text ? { op: 'add', props: pp } : null; }
         if (o.op === 'photo' && ids.has(id) && o.prompt) return { op: 'photo', id, prompt: str(o.prompt, 300) };
         return null; }).filter(Boolean);
+      // tekrarları at, aynı katmana yönelik "set"leri birleştir, istenmeyen silme/ekleme yapma
+      const seen = new Set(), setAt = {}, texts = new Set(els.map(e => String(e && e.text || '').trim()).filter(Boolean)), ops = []; let nAdd = 0, nPh = 0;
+      for (const o of ops0) { const k = JSON.stringify(o); if (seen.has(k)) continue; seen.add(k);
+        if (o.op === 'set') { if (setAt[o.id]) { Object.assign(setAt[o.id].props, o.props); continue; } setAt[o.id] = o; ops.push(o); continue; }
+        if (o.op === 'delete' && !wantDel) continue;
+        if (o.op === 'add') { if (!wantAdd || nAdd >= 3 || texts.has(o.props.text.trim())) continue; texts.add(o.props.text.trim()); nAdd++; }
+        if (o.op === 'photo' && ++nPh > 2) continue;
+        ops.push(o); }
       return json(200, { ops, note: str(j.note, 300) });
     }
     if (m === 'POST' && p === '/api/ai/design') {   // sanat yönetmeni: istekten 4 farklı tasarım konsepti
