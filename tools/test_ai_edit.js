@@ -1,0 +1,52 @@
+// İstemle düzenle: editördeki yapay zekâ çubuğu → /api/ai/edit → işlemler uygulanır, geri alınabilir. Kullanım: node tools/test_ai_edit.js
+const { chromium } = require('playwright'); const { spawn } = require('child_process'); const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), PORT = 3379, U = `http://127.0.0.1:${PORT}`;
+const res = []; const ok = (n, c, x) => { res.push(c); console.log(c ? 'GEÇTİ' : 'KALDI', n, c ? '' : '→ ' + String(x === undefined ? '' : x).slice(0, 300)); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const dir = fs.mkdtempSync('/tmp/cfE-');
+  const srv = spawn('node', ['--disable-warning=ExperimentalWarning', path.join(ROOT, 'tools/devshim.mjs')], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, ADMIN_EMAIL: 'admin@test.com', ADMIN_PASSWORD: 'Admin12345', FAKE_AI: '1' } });
+  for (let i = 0; i < 60; i++) { try { await fetch(U + '/api/me'); break; } catch (e) { await sleep(200); } }
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const errs = [];
+  try {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    const P = await ctx.newPage(); P.on('pageerror', e => errs.push(String(e)));
+    await P.goto(U + '/'); await P.evaluate(async () => { localStorage.setItem('madi_tour_v1', '1'); await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ email: 'admin@test.com', password: 'Admin12345' }) }); });
+    await P.reload(); await P.waitForSelector('#hv2Start', { timeout: 20000 }); await P.waitForTimeout(1500);
+    ok('ana sayfada istem çubuğu görünmez', await P.evaluate(() => { const x = document.getElementById('aiEditBar'); return !x || x.hidden; }));
+    // bir Premium şablonu editörde aç
+    await P.evaluate(async () => { const L = await madiTplPro.buildAll({ only: ['konf-ed-1'] }); window.__madiHome.openProject({ id: 'p_test1', name: 'Test', d: L[0].d }); window.__madiHome.hide(); });
+    await P.waitForFunction(() => !document.body.classList.contains('home-open'), null, { timeout: 10000 }); await P.waitForTimeout(1500);
+    await P.evaluate(() => document.querySelectorAll('.mdu-tour').forEach(x => x.remove()));
+    ok('editörde istem çubuğu görünür', await P.evaluate(() => { const x = document.getElementById('aiEditBar'); return !!x && !x.hidden && x.getBoundingClientRect().width > 300; }));
+    await P.screenshot({ path: '/tmp/rend/aiedit0.png' });
+    const before = await P.evaluate(() => { const t = state.elements.find(e => e.type === 'text'); return { id: t.id, fs: t.fontSize, text: t.text, fill: t.fill, len: state.history.length, n: state.elements.length, bg: state.canvas.background, hi: state.historyIndex }; });
+    await P.click('#aiEditBar [data-p]'); ok('odaklanınca örnek istekler çıkar', await P.evaluate(() => getComputedStyle(document.querySelector('#aiEditBar .aie-s')).display !== 'none'));
+    await P.fill('#aiEditBar [data-p]', 'Başlığı büyüt, zemini lacivert yap, altına ücretsiz katılım yaz'); await P.keyboard.press('Enter');
+    await P.waitForSelector('#aiEditBar [data-undo]', { timeout: 20000 });
+    const after = await P.evaluate(id => { const t = state.elements.find(e => e.id === id), a = state.elements.find(e => e.text === 'Ücretsiz katılım'); return { fs: t.fontSize, fw: t.fontWeight, text: t.text, fill: t.fill, x: t.x, w: t.width, cw: state.canvas.width, n: state.elements.length, bg: state.canvas.background, dom: document.getElementById('posterCanvas').style.background, add: a ? { y: a.y, h: a.height } : null, hi: state.historyIndex, note: document.querySelector('#aiEditBar [data-x]').textContent }; }, before.id);
+    ok('başlık büyüdü, kalınlaştı, metni değişti', after.fs === Math.round(before.fs * 1.5) && after.fw === '800' && after.text === before.text + ' 2027', JSON.stringify(after));
+    ok('geçersiz değerler uygulanmadı (tuval dışı x kırpıldı, "kırmızı" renk reddedildi, olmayan id yok sayıldı)', after.x + after.w / 2 <= after.cw * 1.02 + 1 && after.fill === before.fill, JSON.stringify(after));
+    ok('zemin lacivert, yeni metin eklendi (yüksekliği hesaplandı)', /0b2d66|rgb\(11, 45, 102\)/.test(after.bg + after.dom) && after.n === before.n + 1 && after.add && after.add.h > 10, JSON.stringify(after));
+    ok('tek geri alma adımı kaydedildi ve özet gösterildi', after.hi === before.hi + 1 && /lacivert/.test(after.note), JSON.stringify(after));
+    await P.screenshot({ path: '/tmp/rend/aiedit1.png' });
+    console.log('DBG', await P.evaluate(() => JSON.stringify({ hi: state.historyIndex, len: state.history.length, last: JSON.parse(state.history[state.history.length - 1]).background, prev: state.history.length > 1 ? JSON.parse(state.history[state.history.length - 2]).background : null })));
+    await P.click('#aiEditBar [data-undo]'); await P.waitForTimeout(400);
+    const un = await P.evaluate(id => { const t = state.elements.find(e => e.id === id); return { fs: t.fontSize, n: state.elements.length, bg: state.canvas.background }; }, before.id);
+    ok('"Geri al" tüm yapay zekâ değişikliğini tek adımda geri alır', un.fs === before.fs && un.n === before.n && un.bg === before.bg, JSON.stringify(un));
+    // fotoğraf değiştirme
+    await P.fill('#aiEditBar [data-p]', 'Fotoğrafı gün batımında Mardin yap'); await P.keyboard.press('Enter');
+    await P.waitForSelector('#aiEditBar [data-undo]', { timeout: 30000 });
+    const ai = await P.evaluate(async () => (await fetch('/__ai')).json());
+    ok('fotoğraf isteğinde FLUX.2 ile yeni görsel üretilip fotoğraf katmanına konur', ai.calls.some(c => /flux-2/.test(c)) && await P.evaluate(() => state.elements.some(e => e.type === 'photo' && /^data:image|^\/uploads/.test(e.src || ''))));
+    // sunucu güvenliği
+    const bad = await P.evaluate(async () => [(await fetch('/api/ai/edit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ prompt: '' }) })).status]);
+    ok('boş istek 400', bad[0] === 400);
+    const sv = await P.evaluate(async () => (await (await fetch('/api/ai/edit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ prompt: 'başlığı büyüt', w: 500, h: 625, els: [{ id: 'a1', t: 'text', text: 'Merhaba', fontSize: 20 }] }) })).json()));
+    ok('sunucu yalnızca var olan katmanlara ve geçerli değerlere izin verir', sv.ops.every(o => o.op !== 'set' || o.id === 'a1') && !sv.ops.some(o => o.props && o.props.fill && !/^#/.test(o.props.fill)) && sv.ops.find(o => o.op === 'set').props.x <= 1000, JSON.stringify(sv));
+    ok('sayfa hatası yok', errs.length === 0, errs.join(' | '));
+  } catch (e) { ok('beklenmeyen hata', false, e.stack); }
+  await b.close(); srv.kill();
+  console.log(`\nİSTEMLE DÜZENLE: ${res.filter(Boolean).length}/${res.length} geçti`); process.exit(res.every(Boolean) ? 0 : 1);
+})();

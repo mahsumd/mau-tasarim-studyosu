@@ -85,6 +85,11 @@ if (process.env.FAKE_AI) env.AI = { calls: [], async run(model, inp) {
   if (/flux/.test(model)) { this.last = inp; return { image: PX }; }
   if (/m2m100/.test(model)) return { translated_text: '[' + inp.target_lang + '] ' + inp.text };
   const sys = inp.messages[0].content, u0 = inp.messages[inp.messages.length - 1].content, u = typeof u0 === 'string' ? u0 : u0.map(x => x.text || '').join(' ');
+  if (/açık bir tasarımda değişiklik/.test(sys)) { const js = JSON.parse(u.slice(u.indexOf('Tasarım: ') + 9)); const tx = js.katmanlar.filter(k => k.t === 'text'), ph = js.katmanlar.find(k => k.t === 'fotograf'); const ops = [];
+    if (tx[0]) ops.push({ op: 'set', id: tx[0].id, props: { fontSize: Math.round(tx[0].fontSize * 1.5), fontWeight: '800', text: tx[0].text + ' 2027', x: 99999 } });
+    ops.push({ op: 'bg', value: '#0b2d66' }, { op: 'add', props: { text: 'Ücretsiz katılım', y: js.tuval.h - 60, fontSize: 18, fill: '#ffffff' } }, { op: 'set', id: 'yok_boyle_id', props: { fill: '#ff0000' } }, { op: 'set', id: tx[0] ? tx[0].id : 'x', props: { fill: 'kırmızı' } });
+    if (ph && /fotoğraf/i.test(u)) ops.push({ op: 'photo', id: ph.id, prompt: 'sunset over Mardin' });
+    return { choices: [{ message: { content: JSON.stringify({ ops, note: 'Başlık büyütüldü, zemin lacivert yapıldı ve alt bilgi eklendi.' }) } }] }; }
   if (/numaralandırılmış/.test(sys)) { const n = +((/(\d+) afiş/.exec(sys) || [])[1] || 2); return { choices: [{ message: { content: JSON.stringify({ tasarimlar: Array.from({ length: n }, (_, i) => ({ no: i + 1, puan: 50 + ((i * 7) % 40), ozet: 'Tasarım ' + (i + 1) + ' dengeli.', oneri: 'Başlığı büyütün' })) }) } }] }; }
   if (/grafik tasarımcı/.test(sys)) return { choices: [{ message: { content: '```json\n{"puan":72,"ozet":"Hiyerarşi iyi, alt bilgi sıkışık.","guclu":["Başlık güçlü","Renk uyumu"],"sorunlar":[{"alan":"boşluk","sorun":"Alt kısım sıkışık","oneri":"Kenar boşluğunu 48 px yapın","oncelik":"yüksek"}],"renk":"Bordo + altın vurgu","baslik":""}\n```' } }] };
   if (/sanat yönetmeni ve metin yazarı/.test(sys)) return { choices: [{ message: { content: 'Tamam: {"concepts":[' +

@@ -269,6 +269,36 @@ function App(req, env, ctx, url) {
       const cl = (v, n) => String(v == null ? '' : v).replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
       return json(200, { title: cl(j.title, 120), sub: cl(j.sub, 200), date: cl(j.date, 60), time: cl(j.time, 30), place: cl(j.place, 120), speakers: (Array.isArray(j.speakers) ? j.speakers : []).map(x => cl(x, 80)).filter(Boolean).slice(0, 4), org: cl(j.org, 120), mood: cl(j.mood, 30), visual: cl(j.visual, 300) });
     }
+    if (m === 'POST' && p === '/api/ai/edit') {   // istemle düzenleme: açık tasarımın katmanlarını okuyup işlem listesi döndürür
+      await aiGate('t'); const b = await readBody(req, 400000), pr = String(b.prompt || '').trim().slice(0, 800); if (!pr) throw fail(400, 'Ne değişsin? İsteğinizi yazın');
+      const W = Math.round(+b.w) || 500, H = Math.round(+b.h) || 500, els = (Array.isArray(b.els) ? b.els : []).slice(0, 90);
+      const ids = new Set(els.map(e => String(e && e.id || '')));
+      const layer = JSON.stringify({ tuval: { w: W, h: H, zemin: String(b.bg || '').slice(0, 200) }, secili: ids.has(String(b.sel || '')) ? String(b.sel) : null, katmanlar: els }).replace(/[<>`]/g, '').slice(0, 24000);
+      const sys = 'Sen Mardin Artuklu Üniversitesi tasarım stüdyosunda çalışan uzman bir grafik tasarımcısın. Kullanıcı açık bir tasarımda değişiklik istiyor. Sana tasarımın katman listesi JSON olarak veriliyor (x,y öğenin MERKEZİ, w,h genişlik-yükseklik, birim piksel; tuval boyutu verilir). İsteği yerine getiren EN AZ sayıda, kesin düzenleme işlemi üret. Tasarım ilkelerine uy: hizayı ve kenar boşluklarını koru, öğeleri tuval dışına taşırma, kontrastı okunur tut, metinleri Türkçe yazım kurallarına uygun yaz. İstenmeyen şeyi değiştirme. "seçili" doluysa ve istek belirsizse o öğeye uygula.\n' +
+        'İŞLEMLER:\n{"op":"set","id":"…","props":{…}} props: text, fontSize, fontFamily, fontWeight("400"-"800"), fontStyle("normal"|"italic"), fill("#hex"), textAlign("left"|"center"|"right"), x, y, width, height, opacity(0-1), rotation, letterSpacing(px sayı), lh(satır aralığı 0.8-2)\n' +
+        '{"op":"recolor","from":"#hex","to":"#hex","id":"(isteğe bağlı, yoksa tüm tasarım)"} şekil ve yazı renklerini değiştirir\n{"op":"bg","value":"#hex ya da CSS linear-gradient(...)"} zemin\n{"op":"delete","id":"…"}\n{"op":"front","id":"…"} / {"op":"back","id":"…"} katman sırası\n' +
+        '{"op":"add","props":{"text":"…","x":0,"y":0,"width":0,"fontSize":0,"fill":"#hex","fontWeight":"700","fontFamily":"Montserrat","textAlign":"center"}} yeni yazı\n{"op":"photo","id":"(fotoğraf katmanı)","prompt":"yeni fotoğrafın İngilizce, yazısız, tek cümlelik tarifi"} fotoğrafı yapay zekâyla yeniden üretir; yalnızca kullanıcı fotoğrafın değişmesini isterse kullan, gerçek bir kişinin yüzünü asla üretme\n' +
+        'Kullanılabilir yazı tipleri: Montserrat, Playfair Display, Oswald, Cinzel, Cormorant Garamond, Great Vibes, Anton, Inter, Poppins, Bebas Neue, Lora, Merriweather, Raleway, Nunito. MAÜ kurumsal rengi bordo #8f1860.\n' +
+        'YALNIZCA şu JSON nesnesini döndür: {"ops":[…],"note":"yaptığın değişikliklerin tek cümlelik Türkçe özeti"}. İstek bu tasarımda yapılamıyorsa ops boş olsun ve note nedenini söylesin.';
+      const out = await chat(sys, 'İstek: ' + pr + '\nTasarım: ' + layer, 2200, 0.3);
+      await aiCount('t', 'edit', 30); const j = jsonOf(out); if (!j) throw fail(502, 'Yapay zekâ yanıtı anlaşılamadı, isteği farklı ifade edip tekrar deneyin');
+      const HEXC = /^#[0-9a-f]{6}$/i, num = (v, a, z) => Number.isFinite(+v) ? Math.max(a, Math.min(z, +v)) : undefined, str = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').slice(0, k);
+      const props = (o, add) => { o = o && typeof o === 'object' ? o : {}; const r = {};
+        if (o.text != null) r.text = str(o.text, 600); if (o.fontSize != null) r.fontSize = num(o.fontSize, 4, 600); if (o.fontFamily && FONT_OK.test(String(o.fontFamily))) r.fontFamily = String(o.fontFamily);
+        if (/^(100|200|300|400|500|600|700|800|900)$/.test(String(o.fontWeight))) r.fontWeight = String(o.fontWeight); if (o.fontStyle === 'italic' || o.fontStyle === 'normal') r.fontStyle = o.fontStyle;
+        if (HEXC.test(String(o.fill))) r.fill = String(o.fill); if (['left', 'center', 'right'].includes(o.textAlign)) r.textAlign = o.textAlign;
+        for (const [k, a, z] of [['x', -W, W * 2], ['y', -H, H * 2], ['width', 4, W * 2], ['height', 4, H * 2], ['opacity', 0, 1], ['rotation', -360, 360], ['letterSpacing', -10, 40], ['lh', 0.7, 2.5]]) if (o[k] != null && num(o[k], a, z) !== undefined) r[k] = num(o[k], a, z);
+        Object.keys(r).forEach(k => r[k] === undefined && delete r[k]); return r; };
+      const ops = (Array.isArray(j.ops) ? j.ops : []).slice(0, 60).map(o => { o = o || {}; const id = String(o.id || '');
+        if (o.op === 'set' && ids.has(id)) { const pp = props(o.props); return Object.keys(pp).length ? { op: 'set', id, props: pp } : null; }
+        if (o.op === 'recolor' && HEXC.test(String(o.from)) && HEXC.test(String(o.to))) return { op: 'recolor', from: String(o.from), to: String(o.to), id: ids.has(id) ? id : '' };
+        if (o.op === 'bg') { const v = String(o.value || ''); if (HEXC.test(v) || /^linear-gradient\([#0-9a-zA-Z%,.\s()-]{4,300}\)$/.test(v)) return { op: 'bg', value: v }; return null; }
+        if ((o.op === 'delete' || o.op === 'front' || o.op === 'back') && ids.has(id)) return { op: o.op, id };
+        if (o.op === 'add') { const pp = props(o.props, true); return pp.text ? { op: 'add', props: pp } : null; }
+        if (o.op === 'photo' && ids.has(id) && o.prompt) return { op: 'photo', id, prompt: str(o.prompt, 300) };
+        return null; }).filter(Boolean);
+      return json(200, { ops, note: str(j.note, 300) });
+    }
     if (m === 'POST' && p === '/api/ai/design') {   // sanat yönetmeni: istekten 4 farklı tasarım konsepti
       await aiGate('t'); const b = await readBody(req, 60000), text = String(b.text || '').trim().slice(0, 2000); if (!text) throw fail(400, 'İstek metni boş');
       const fmt = DZ_FMT.includes(b.fmt) ? b.fmt : 'ig', n = b.revise ? 1 : Math.max(2, Math.min(10, Math.round(+b.n) || 4));
@@ -679,7 +709,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.9.1-mau';
+const APP_VERSION = '1.10.0-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
