@@ -9606,7 +9606,7 @@ const RAM = {"logoW": [700, 373], "logoMaroon": [700, 373], "logoMauve": [700, 3
     if (!r.ok) { const er = new Error((j && j.error) || 'Sunucu hatası'); er.status = r.status; throw er; } return j;
   };
   CL.ready = (async () => {
-    try { const j = await api('GET', '/me'); if (j && 'user' in j) { CL.api = true; CL.signup = j.signup !== false; CL.imp = j.imp || null; CL.announce = j.announce || ''; CL.annLevel = j.annLevel || 'info'; CL.maint = j.maintenance || null; CL.domains = Array.isArray(j.domains) ? j.domains : []; if (j.user) { CL.user = j.user; CL.uid = j.user.id; CL.admin = j.user.role === 'admin'; CL.name = j.user.name; window.__madiIsMember = !CL.admin; } } }
+    try { const j = await api('GET', '/me'); if (j && 'user' in j) { CL.api = true; CL.signup = j.signup !== false; CL.imp = j.imp || null; CL.announce = j.announce || ''; CL.annLevel = j.annLevel || 'info'; CL.maint = j.maintenance || null; CL.domains = Array.isArray(j.domains) ? j.domains : []; CL.guest = j.guest === true; if (j.user) { CL.user = j.user; CL.uid = j.user.id; CL.admin = j.user.role === 'admin'; CL.name = j.user.name; window.__madiIsMember = !CL.admin; } } }
     catch (e) { CL.api = false; }
   })();
   const wait = () => CL.ready;
@@ -9694,9 +9694,11 @@ const RAM = {"logoW": [700, 373], "logoMaroon": [700, 373], "logoMauve": [700, 3
       else if (mode === 'forgot') h = `<p>E-posta adresinizi yazın; şifrenizi sıfırlamanız için size yol gösterelim.</p><input name="email" type="email" placeholder="E-posta" autocomplete="email" required><div class="er" id="hAe"></div><button class="go" type="submit">Sıfırlama isteği gönder</button><div class="lk"><a data-m="login">← Giriş ekranına dön</a></div>`;
       else if (mode === 'done') h = `<div class="ok" style="margin-top:8px">${esc(note)}</div><div class="lk"><a data-m="login">← Giriş ekranına dön</a></div>`;
       else h = `<p>Hesabınız için yeni bir şifre belirleyin.</p>${note ? `<div class="ok">${esc(note)}</div>` : ''}${pw('password', 'Yeni şifre (en az 8 karakter)', 'new-password', 8)}${pw('password2', 'Yeni şifre (tekrar)', 'new-password', 8)}<div class="er" id="hAe"></div><button class="go" type="submit">Şifreyi kaydet</button><div class="lk"><a data-m="login">Vazgeç</a></div>`;
+      if (CL.guest && (mode === 'login' || mode === 'reg')) h += '<div class="lk" style="margin-top:14px;padding-top:12px;border-top:1px solid #ffffff1f"><a data-skip href="#" style="font-weight:600">Giriş yapmadan devam et →</a><div style="font-size:11.5px;opacity:.7;margin-top:4px">Tasarımlarınız bu tarayıcıda saklanır; giriş yaptığınızda hesabınıza aktarılır.</div></div>';
       o.innerHTML = `<form class="ac"><img src="${logo}" alt=""><h1>${mode === 'forgot' || mode === 'done' ? 'Şifremi unuttum' : mode === 'reset' ? 'Yeni şifre' : 'MAU Tasarım Stüdyosu'}</h1>${h}</form>`;
     };
     draw();
+    o.addEventListener('click', e => { if (e.target.closest('[data-skip]')) { e.preventDefault(); e.stopImmediatePropagation(); o.remove(); st.remove(); return; } }, true);
     o.addEventListener('click', e => { const ey = e.target.closest('[data-eye]'); if (ey) { const inp = ey.previousElementSibling, show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; ey.textContent = show ? '🙈' : '👁'; ey.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster'); ey.title = show ? 'Şifreyi gizle' : 'Şifreyi göster'; return; } const b = e.target.closest('[data-m]'); if (b && !b.disabled) { mode = b.dataset.m; note = ''; draw(); } });
     o.addEventListener('submit', async e => {
       e.preventDefault(); const f = e.target, btn = f.querySelector('.go'), er = t => { o.querySelector('#hAe').textContent = t; btn.disabled = false; }; btn.disabled = true;
@@ -9752,6 +9754,7 @@ const RAM = {"logoW": [700, 373], "logoMaroon": [700, 373], "logoMauve": [700, 3
     const role = !CL.api ? 'Yerel mod' : CL.admin ? 'Yönetici' : CL.imp ? 'Üye (görüntüleniyor)' : 'Üye', nm = CL.name || (CL.api ? 'Kullanıcı' : 'Yerel kullanıcı');
     hu.querySelector('b').textContent = nm; hu.querySelector('small').textContent = role;
     hu.querySelector('.av').textContent = nm.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR') || '?';
+    if (CL.api && !CL.uid && CL.guest) { hu.querySelector('b').textContent = 'Misafir'; hu.querySelector('small').textContent = 'Giriş yap →'; hu.querySelector('.av').textContent = '👤'; hu.style.cursor = 'pointer'; hu.title = 'Giriş yap veya üye ol'; hu.setAttribute('role', 'button'); hu.tabIndex = 0; hu.setAttribute('aria-label', 'Giriş yap'); hu.onclick = () => authView(); hu.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); authView(); } }; }
     if (CL.api && CL.uid) { hu.style.cursor = 'pointer'; hu.title = 'Hesabım'; hu.setAttribute('role', 'button'); hu.tabIndex = 0; hu.setAttribute('aria-label', 'Hesabım'); hu.onclick = accountView; hu.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); accountView(); } }; }
     const sb = $('#hSb');
     if (CL.admin && sb && !sb.querySelector('[data-g=adm]')) { const b = document.createElement('button'); b.dataset.g = 'adm'; b.innerHTML = '<i data-lucide="shield-check"></i>Yönetim<span class="nw">Admin</span>'; sb.querySelector('[data-g=bin]').after(b); icons(); }
@@ -9865,7 +9868,7 @@ const RAM = {"logoW": [700, 373], "logoMaroon": [700, 373], "logoMauve": [700, 3
   (async () => {
     await CL.ready; if (!CL.api) { paintUser(); return; }
     if (/^#reset=[a-f0-9]{20,}$/.test(location.hash)) { authView('reset'); return; }
-    if (!CL.uid) { authView(); return; }
+    if (!CL.uid) { if (!CL.guest) { authView(); return; } paintUser(); showNotices(); try { await pullTemplates(); } catch (e) { } renderProjs(); setInterval(() => { if (!document.hidden) pullTemplates().catch(() => { }); }, 45000); return; }
     try { await claim(); } catch (e) { }
     paintUser(); showNotices(); await Promise.all([pullMine(), pullTemplates()]); renderProjs();
     setInterval(() => { if (!document.hidden) pullTemplates(); }, 45000);
@@ -12747,7 +12750,7 @@ html.mda-open,html.mda-open body{overflow:hidden}
     let au = []; try { au = await api('GET', '/admin/audit?limit=8'); } catch (e) { }
     const badgeEl = root.querySelector('[data-badge=users]'); if (badgeEl) badgeEl.textContent = OV.requests.length ? OV.requests.length : '';
     const tops = OV.top || [], tmax = Math.max(1, ...tops.map(t => t.bytes));
-    const chips = [[OV.signup ? 'Üyelik açık' : 'Üyelik kapalı', OV.signup ? 'ok' : 'warn'], [OV.maintenance ? 'Bakım modu AÇIK' : 'Bakım modu kapalı', OV.maintenance ? 'bad' : 'ok'], [OV.mail ? 'E-posta ayarlı' : 'E-posta ayarlı değil', OV.mail ? 'ok' : 'mute'], [OV.translate ? 'Çeviri sunucusu var' : 'Çeviri: tarayıcı/sözlük', OV.translate ? 'ok' : 'mute'], [OV.domains && OV.domains.length ? 'Yalnız ' + OV.domains.map(d => '@' + d).join(', ') : 'Tüm e-posta alanları', OV.domains && OV.domains.length ? 'info' : 'mute'], [OV.runtime === 'cloudflare' ? 'Cloudflare' : 'Node sunucusu', 'info']];
+    const chips = [[OV.signup ? 'Üyelik açık' : 'Üyelik kapalı', OV.signup ? 'ok' : 'warn'], [OV.guest ? 'Giriş zorunlu değil' : 'Giriş zorunlu', OV.guest ? 'warn' : 'ok'], [OV.maintenance ? 'Bakım modu AÇIK' : 'Bakım modu kapalı', OV.maintenance ? 'bad' : 'ok'], [OV.mail ? 'E-posta ayarlı' : 'E-posta ayarlı değil', OV.mail ? 'ok' : 'mute'], [OV.translate ? 'Çeviri sunucusu var' : 'Çeviri: tarayıcı/sözlük', OV.translate ? 'ok' : 'mute'], [OV.domains && OV.domains.length ? 'Yalnız ' + OV.domains.map(d => '@' + d).join(', ') : 'Tüm e-posta alanları', OV.domains && OV.domains.length ? 'info' : 'mute'], [OV.runtime === 'cloudflare' ? 'Cloudflare' : 'Node sunucusu', 'info']];
     B.innerHTML = `${OV.maintenance ? `<div class="mda-alert bad"><i data-lucide="construction"></i><div><b>Bakım modu açık.</b> Yöneticiler dışında kimse giriş yapamıyor ve kayıt yapamıyor.</div><button class="mda-btn sm" data-gs="settings">Ayarlara git</button></div>` : ''}
       <div class="mda-kpis">${kpi('Toplam üye', fmtN(OV.users), '+' + fmtN(OV.new7) + ' bu hafta · +' + fmtN(OV.new30) + ' bu ay', 'users', 'v')}${kpi('Aktif üye', fmtN(OV.active7), fmtN(OV.active1) + ' bugün · ' + fmtN(OV.active30) + ' son 30 gün', 'activity', 'g')}${kpi('Tasarım', fmtN(OV.projects), fmtN(OV.usertpl) + ' kişisel şablon · ' + fmtN(OV.uploads) + ' yükleme', 'palette', 'b')}${kpi('Depolama', fmtB(OV.bytes), 'Varsayılan kota ' + fmtN(OV.quotaMB) + ' MB/üye', 'hard-drive', 'o')}${kpi('Açık oturum', fmtN(OV.sessions), fmtN(OV.admins) + ' yönetici · ' + fmtN(OV.disabled) + ' pasif hesap', 'monitor-smartphone', 'c')}${kpi('Hatalı giriş (10 dk)', fmtN(OV.failed), OV.locked ? fmtN(OV.locked) + ' hesap/adres geçici kilitli' : 'Kilitli hesap yok', 'shield-alert', OV.locked ? 'r' : 'mute')}</div>
       <div class="mda-chips">${chips.map(([t, k]) => badge(t, k)).join('')}</div>
@@ -13012,7 +13015,7 @@ html.mda-open,html.mda-open body{overflow:hidden}
     const S = await api('GET', '/admin/settings');
     const sw = (name, on, lab, sub) => `<label class="mda-sw"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><span class="mda-sw-t" aria-hidden="true"></span><div><b>${lab}</b><small>${sub}</small></div></label>`;
     B.innerHTML = `<form class="mda-set" data-sf>
-      <div class="mda-card"><div class="mda-card-h"><b><i data-lucide="user-plus"></i>Üyelik</b></div>${sw('signup', S.signup, 'Yeni üyelik açık', 'Kapalıyken yalnızca siz “Üyeler › Yeni üye” ile hesap açabilirsiniz.')}
+      <div class="mda-card"><div class="mda-card-h"><b><i data-lucide="user-plus"></i>Üyelik</b></div>${sw('signup', S.signup, 'Yeni üyelik açık', 'Kapalıyken yalnızca siz “Üyeler › Yeni üye” ile hesap açabilirsiniz.')}${sw('guest', S.guest !== false, 'Giriş yapmadan kullanım açık', 'Açıkken herkes giriş yapmadan tasarım yapabilir; tasarımlar o tarayıcıda saklanır, giriş yapınca hesaba aktarılır. Misafirin yapay zekâ hakkı kısıtlıdır (kişi başı günde 20 metin, 3 görsel, 10 görsel işleme). Kapatınca giriş zorunlu olur.')}
         <label class="mda-fl">İzin verilen e-posta alanları<input name="domains" value="${esc((S.domains || []).join(', '))}" placeholder="Boş = herkes. Örn: artuklu.edu.tr, ogr.artuklu.edu.tr"><small>Doluysa yalnız bu uzantılı e-postalarla üye olunabilir (alt alan adları dahil). Yöneticinin eklediği hesaplar bu kuraldan muaftır.</small></label>
         <label class="mda-fl">Varsayılan depolama kotası (MB / üye)<input name="quotaMB" type="number" min="1" max="100000" value="${S.quotaMB}"><small>Üyeye özel kota tanımlanmamışsa bu değer geçerlidir.</small></label></div>
       <div class="mda-card"><div class="mda-card-h"><b><i data-lucide="megaphone"></i>Duyuru</b></div><label class="mda-fl">Metin (tüm üyelerin ana sayfasında görünür; boş = duyuru yok)<textarea name="announce" rows="3" maxlength="500">${esc(S.announce)}</textarea></label>
@@ -13026,7 +13029,7 @@ html.mda-open,html.mda-open body{overflow:hidden}
     f.onsubmit = async e => {
       e.preventDefault();
       if (f.maintenance.checked && !S.maintenance && !(await confirmM('Bakım modu açılsın mı? Yöneticiler dışında kimse giriş yapamayacak.', 'Bakım modunu aç'))) return;
-      try { const j = await api('PUT', '/admin/settings', { signup: f.signup.checked, domains: f.domains.value, quotaMB: +f.quotaMB.value, announce: f.announce.value, annLevel: f.annLevel.value, maintenance: f.maintenance.checked, mmsg: f.mmsg.value });
+      try { const j = await api('PUT', '/admin/settings', { signup: f.signup.checked, guest: f.guest.checked, domains: f.domains.value, quotaMB: +f.quotaMB.value, announce: f.announce.value, annLevel: f.annLevel.value, maintenance: f.maintenance.checked, mmsg: f.mmsg.value });
         toastM('Ayarlar kaydedildi'); try { const h = H(); h.CL.announce = j.settings.announce; h.CL.annLevel = j.settings.annLevel; h.CL.maint = j.settings.maintenance ? { msg: j.settings.mmsg } : null; h.CL.domains = j.settings.domains; } catch (er) { } go('settings'); } catch (er) { toastM(er.message); }
     };
   };

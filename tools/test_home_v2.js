@@ -27,17 +27,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok('alt bilgi', await p.$('#hv2Foot') !== null);
     // yapay zekâ isteği
     await p.fill('#hv2Q', '12 Mayıs 2027 saat 14:00 Kongre Merkezi yapay zekâ semineri'); await p.selectOption('#hv2F', 'a4'); await p.click('#hv2Start .hv2-go');
-    await p.waitForSelector('.mdt-ai [data-f="title"]', { timeout: 10000 });
-    const f = await p.evaluate(() => ({ raw: document.querySelector('.mdt-ai [data-f="raw"]').value, fmt: document.querySelector('.mdt-ai [data-f="fmt"]').value }));
+    await p.waitForSelector('.aid-ov [data-t]', { timeout: 10000 });
+    const f = await p.evaluate(() => ({ raw: document.querySelector('.aid-ov [data-t]').value, fmt: document.querySelector('.aid-ov [data-fm]').value }));
     ok('"Tasarla" tasarım asistanını istek ve biçimle açar', /Kongre Merkezi/.test(f.raw) && f.fmt === 'a4', JSON.stringify(f));
-    await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('.mdt-ai [data-ai="close"]').click());
+    await p.waitForTimeout(800); await p.evaluate(() => document.querySelector('.aid-ov [data-x]').click());
     // Enter ile gönder
-    await p.fill('#hv2Q', 'Bahar şenliği'); await p.press('#hv2Q', 'Enter'); await p.waitForSelector('.mdt-ai', { timeout: 8000 });
-    ok('Enter ile gönderilir', true); await p.waitForTimeout(600); await p.evaluate(() => document.querySelector('.mdt-ai [data-ai="close"]').click());
+    await p.fill('#hv2Q', 'Bahar şenliği'); await p.press('#hv2Q', 'Enter'); await p.waitForSelector('.aid-ov', { timeout: 8000 });
+    ok('Enter ile gönderilir', true); await p.waitForTimeout(600); await p.evaluate(() => document.querySelector('.aid-ov [data-x]').click());
     // özel gün şeridi
-    await p.click('#hv2Day .hv2-dp'); await p.waitForSelector('.mdt-ai [data-f="raw"]', { timeout: 8000 });
-    ok('özel gün şeridi tebrik tasarımını başlatır', await p.evaluate(() => /Mardin Artuklu/.test(document.querySelector('.mdt-ai [data-f="raw"]').value)));
-    await p.waitForTimeout(600); await p.evaluate(() => document.querySelector('.mdt-ai [data-ai="close"]').click());
+    await p.click('#hv2Day .hv2-dp'); await p.waitForSelector('.aid-ov [data-t]', { timeout: 8000 });
+    ok('özel gün şeridi tebrik tasarımını başlatır', await p.evaluate(() => /Mardin Artuklu/.test(document.querySelector('.aid-ov [data-t]').value)));
+    await p.waitForTimeout(600); await p.evaluate(() => document.querySelector('.aid-ov [data-x]').click());
     await p.click('#hv2Start [data-v="cal"]'); await p.waitForSelector('.mpl-cal'); ok('kısayol: özel günler takvimi', true); await p.evaluate(() => document.querySelector('.mpl-md').remove());
     // sol menü Hızlı Başlat → yeni kutu
     await p.click('#hSb [data-g="ai"]'); await p.waitForTimeout(500); ok('sol menü "Hızlı Başlat" yeni kutuya odaklanır', await p.evaluate(() => document.activeElement && document.activeElement.id === 'hv2Q'));

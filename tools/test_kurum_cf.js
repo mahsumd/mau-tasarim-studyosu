@@ -39,7 +39,8 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     r = await call('PUT', '/api/ktpl/' + id, tpl, ckU); ok('üye kurumsal şablon yayınlayamaz', r.status === 403, r.status);
     r = await call('PUT', '/api/ktpl/' + id, tpl, ckA); ok('yönetici kurumsal şablon yayınlar', r.status === 200, r.status);
     r = await call('GET', '/api/ktpl', null, ckU); let L = await r.json(); ok('üye kurumsal şablon listesini görür', r.status === 200 && L.length === 1 && L[0].name === 'Rektörlük Duyurusu' && L[0].w === 1080 && L[0].thumb.startsWith('data:image/png'), JSON.stringify(L).slice(0, 200));
-    r = await call('GET', '/api/ktpl'); ok('giriş yapmamış kişi kurumsal şablonları göremez', r.status === 401, r.status);
+    r = await call('GET', '/api/ktpl'); ok('misafir kurumsal şablonları kullanabilir (giriş zorunlu değilken)', r.status === 200, r.status);
+    const ckA2 = ckA; await call('PUT', '/api/admin/settings', { guest: false }, ckA2); r = await call('GET', '/api/ktpl'); ok('giriş zorunluyken giriş yapmamış kişi kurumsal şablonları göremez', r.status === 401, r.status); await call('PUT', '/api/admin/settings', { guest: true }, ckA2);
     r = await call('GET', '/api/ktpl/' + id, null, ckU); let d = await r.json(); ok('şablon gövdesi okunur, tehlikeli adres temizlenir', d.d.els.length === 2 && d.d.els[0].text === 'Merhaba' && !('src' in d.d.els[1]), JSON.stringify(d));
     r = await call('PATCH', '/api/ktpl/' + id, { name: 'Rektörlük Duyurusu (yeni)', sort: 5 }, ckA); L = await (await call('GET', '/api/ktpl', null, ckU)).json(); ok('yönetici şablon adını ve sırasını düzenler', L[0].name === 'Rektörlük Duyurusu (yeni)' && L[0].sort === 5);
     r = await call('GET', '/api/ktpl/kzzzz', null, ckU); ok('geçersiz şablon kimliği 404', r.status === 404, r.status);

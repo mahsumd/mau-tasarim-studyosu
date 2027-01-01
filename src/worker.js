@@ -108,7 +108,7 @@ function App(req, env, ctx, url) {
   const audit = (actor, action, target, detail) => run('INSERT INTO audit(ts,actor,action,target,detail) VALUES(?,?,?,?,?)', now(), actor || 'sistem', action, target || '', String(detail || '').slice(0, 300));
   async function settings() {
     let s = {}; try { const c = await one("SELECT v FROM config WHERE k='settings'"); if (c) s = JSON.parse(c.v); } catch (e) { }
-    return { signup: s.signup === undefined ? ENV_SIGNUP : !!s.signup, quotaMB: +s.quotaMB > 0 ? +s.quotaMB : ENV_QUOTA, announce: String(s.announce || s.announcement || ''), annLevel: ['info', 'warn', 'ok'].includes(s.annLevel) ? s.annLevel : 'info', domains: Array.isArray(s.domains) ? s.domains : cleanDomains(env.ALLOWED_DOMAINS ?? 'artuklu.edu.tr'), maintenance: !!s.maintenance, mmsg: String(s.mmsg || ''), features: cleanFeat(s.features) };
+    return { signup: s.signup === undefined ? ENV_SIGNUP : !!s.signup, quotaMB: +s.quotaMB > 0 ? +s.quotaMB : ENV_QUOTA, announce: String(s.announce || s.announcement || ''), annLevel: ['info', 'warn', 'ok'].includes(s.annLevel) ? s.annLevel : 'info', domains: Array.isArray(s.domains) ? s.domains : cleanDomains(env.ALLOWED_DOMAINS ?? 'artuklu.edu.tr'), maintenance: !!s.maintenance, mmsg: String(s.mmsg || ''), features: cleanFeat(s.features), guest: s.guest === undefined ? true : !!s.guest };
   }
   const DOWN = ST => fail(503, ST.mmsg || 'Sistem bakımda. Lütfen daha sonra tekrar deneyin.');
   /* Kurum profili (kuruma özel sürüm): ad, logo, renk paleti, yazı tipleri, marka kilidi, e-posta istisnaları */
@@ -190,8 +190,8 @@ function App(req, env, ctx, url) {
       return send(200, o.body, { 'Content-Type': (o.httpMetadata && o.httpMetadata.contentType) || 'image/png', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'" });
     }
     if (!p.startsWith('/api/')) throw fail(404, 'Bulunamadı');
-    const u = await authUser(), ST = await settings();
-    if (m === 'GET' && p === '/api/me') { if (u) ctx.waitUntil(run('UPDATE users SET seen=? WHERE id=?', now(), u.id)); return json(200, { user: u ? pub(u) : null, signup: ST.signup, announce: u ? ST.announce : '', annLevel: ST.annLevel, maintenance: ST.maintenance ? { msg: ST.mmsg || 'Sistem bakımda.' } : null, domains: ST.domains, imp: u && u.imp ? { admin: u.imp.admin } : null, mail: MAIL, features: ST.features }); }
+    let u = await authUser(); const ST = await settings();
+    if (m === 'GET' && p === '/api/me') { if (u) ctx.waitUntil(run('UPDATE users SET seen=? WHERE id=?', now(), u.id)); return json(200, { user: u ? pub(u) : null, guest: ST.guest, signup: ST.signup, announce: u ? ST.announce : '', annLevel: ST.annLevel, maintenance: ST.maintenance ? { msg: ST.mmsg || 'Sistem bakımda.' } : null, domains: ST.domains, imp: u && u.imp ? { admin: u.imp.admin } : null, mail: MAIL, features: ST.features }); }
     if (m === 'GET' && p === '/api/org') { const o = await org(); delete o.exceptions; return json(200, o); }
     if (m === 'POST' && p === '/api/register') {
       if (ST.maintenance) throw DOWN(ST); if (!ST.signup) throw fail(403, 'Üyelik şu an kapalı'); if (await limited('reg', 40)) throw fail(429, 'Çok fazla deneme, biraz bekleyin');
@@ -228,24 +228,34 @@ function App(req, env, ctx, url) {
       if (!x) throw fail(400, 'Bağlantı geçersiz veya süresi dolmuş. Yeni bir talep oluşturun.');
       await setPw(x.user_id, pw); await run('UPDATE resets SET used=1 WHERE id=?', x.id); const t = await one('SELECT email FROM users WHERE id=?', x.user_id); await audit(t && t.email, 'şifresini sıfırladı', t && t.email); return json(200, { ok: true });
     }
-    if (!u) throw fail(401, 'Giriş yapmalısınız');
+    // Misafir kullanımı (yönetici ayarı "guest"; şimdilik açık): giriş yapmadan tasarım yapılır, tasarımlar tarayıcıda saklanır.
+    // Misafire yalnızca okuma ve yapay zekâ/görsel araçları açıktır; hakları IP başına ve günlük toplamda sınırlıdır.
+    if (!u) {
+      const GOK = (m === 'GET' && (/^\/api\/(tpl|stock|ktpl|tags)(\/|$)/.test(p) || p === '/api/ai')) || (m === 'POST' && (/^\/api\/ai\/(text|image|design|critique|critique-batch|edit|suggest|brief|inpaint)$/.test(p) || p === '/api/img/fx' || p === '/api/translate'));
+      if (!ST.guest || !GOK) throw fail(401, ST.guest ? 'Bu işlem için giriş yapın' : 'Giriş yapmalısınız');
+      const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || '0';
+      u = { id: 'g' + (await sha('misafir:' + ip)).slice(0, 23), email: 'misafir', name: 'Misafir', role: 'guest', guest: true };
+    }
     // --- Yapay zekâ (Cloudflare Workers AI; ücretsiz planda günde 10 000 Neuron). Ayarlar: config 'ai' ---
     const AIC = await aiCfg(), AIOK = !!env.AI, isAdm = u.role === 'admin', day = new Date().toISOString().slice(0, 10);
     const aiKey = (kind, id) => 'ai:' + kind + ':' + id + ':' + day;
     const aiUsed = async (kind, id) => { const c = await one('SELECT n FROM counters WHERE k=?', aiKey(kind, id || u.id)); return c ? c.n : 0; };
     const UO = AIC.users[u.id] || {};
-    const aiLimit = kind => kind === 'it' ? (UO.i !== null && UO.i !== undefined ? Math.min(UO.i, AIC.typoDay) : AIC.typoDay) : kind === 'i' ? (UO.i !== null && UO.i !== undefined ? UO.i : AIC.imageDay) : (UO.t !== null && UO.t !== undefined ? UO.t : AIC.textDay);
+    const GLIM = { t: 20, i: 3, it: 3 }, GDAY = { t: 400, i: 60, it: 60 };   // misafir: kişi başı ve günlük toplam
+    const aiLimit0 = kind => kind === 'it' ? (UO.i !== null && UO.i !== undefined ? Math.min(UO.i, AIC.typoDay) : AIC.typoDay) : kind === 'i' ? (UO.i !== null && UO.i !== undefined ? UO.i : AIC.imageDay) : (UO.t !== null && UO.t !== undefined ? UO.t : AIC.textDay);
+    const aiLimit = kind => u.guest ? Math.min(aiLimit0(kind), GLIM[kind] || 3) : aiLimit0(kind);
     async function aiGate(kind) {
       if (!AIOK) throw fail(503, 'Yapay zekâ bağlantısı yok (Workers AI). Yönetici wrangler.jsonc içine "ai" bağlantısını ekleyip yeniden yayınlamalı.');
       if (!AIC.on) throw fail(403, 'Yapay zekâ yönetici tarafından kapatıldı');
       if (!isAdm && !ST.features.ai) throw fail(403, 'Yapay zekâ özelliği yönetici tarafından kapatıldı');
       if (!isAdm && UO.ban) throw fail(403, 'Hesabınız için yapay zekâ kullanımı yönetici tarafından kapatıldı');
       if ((kind === 'i' || kind === 'it') && !AIC.image) throw fail(403, 'Görsel üretimi yönetici tarafından kapatıldı');
+      if (u.guest) { const g = await one('SELECT n FROM counters WHERE k=?', 'aig:' + kind + ':' + day); if (g && g.n >= (GDAY[kind] || 60)) throw fail(429, 'Misafirler için bugünkü yapay zekâ hakkı doldu. Giriş yaparak devam edebilirsiniz.'); }
       if (!isAdm) { const lim = aiLimit(kind); if (await aiUsed(kind) >= lim) throw fail(429, 'Bugünkü yapay zekâ ' + (kind === 'it' ? 'yazılı tasarım (tipografi) görseli' : kind === 'i' ? 'görsel' : 'metin') + ' hakkınız doldu (' + lim + '). Yarın yenilenir.'); }
     }
     const bump = async (k, by, ttl) => { const c = await one('SELECT n FROM counters WHERE k=?', k); await run('INSERT OR REPLACE INTO counters(k,n,exp) VALUES(?,?,?)', k, (c ? c.n : 0) + by, now() + ttl); };
     /* kullanım: kişi/gün (hak takibi) + günlük toplam ve model bazında istatistik (yönetici paneli, 35 gün) + yaklaşık Neuron */
-    const aiCount = async (kind, model, neurons) => { await bump(aiKey(kind, u.id), 1, 3 * 864e5); await bump('aist:' + day + ':' + kind, 1, 35 * 864e5); if (model) await bump('aism:' + day + ':' + model, 1, 35 * 864e5); if (neurons) await bump('aine:' + day, Math.round(neurons), 35 * 864e5); };
+    const aiCount = async (kind, model, neurons) => { await bump(aiKey(kind, u.id), 1, 3 * 864e5); if (u.guest) await bump('aig:' + kind + ':' + day, 1, 3 * 864e5); await bump('aist:' + day + ':' + kind, 1, 35 * 864e5); if (model) await bump('aism:' + day + ':' + model, 1, 35 * 864e5); if (neurons) await bump('aine:' + day, Math.round(neurons), 35 * 864e5); };
     async function aiRun(model, inp) {
       try { return await env.AI.run(model, inp); }
       catch (e) { const t = String(e && e.message || e); if (/3036|neuron|daily free|limit/i.test(t)) throw fail(503, 'Cloudflare yapay zekâ ücretsiz kotası doldu; her gün 03:00\'te (TSİ) yenilenir.'); console.error(e); throw fail(502, 'Yapay zekâ yanıt vermedi: ' + t.slice(0, 120)); }
@@ -301,7 +311,8 @@ function App(req, env, ctx, url) {
       if (!u) throw fail(401, 'Giriş yapın'); if (!env.IMAGES) throw fail(503, 'Görsel işleme bağlantısı (Images) yok');
       const b = await readBody(req, 16 * 1048576), op = String(b.op || ''); if (!['bg', 'upscale'].includes(op)) throw fail(400, 'Geçersiz işlem');
       const mt = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.image || '')); if (!mt) throw fail(400, 'Görsel gelmedi');
-      if (!isAdm) { const c = await one('SELECT n FROM counters WHERE k=?', 'imfx:u:' + u.id + ':' + day); if (c && c.n >= 30) throw fail(429, 'Bugünkü görsel işleme hakkınız doldu (30). Yarın yenilenir.'); }
+      if (!isAdm) { const c = await one('SELECT n FROM counters WHERE k=?', 'imfx:u:' + u.id + ':' + day); const lim = u.guest ? 10 : 30; if (c && c.n >= lim) throw fail(429, 'Bugünkü görsel işleme hakkınız doldu (' + lim + ').' + (u.guest ? ' Giriş yaparak devam edebilirsiniz.' : ' Yarın yenilenir.')); }
+      if (u.guest) { const g = await one('SELECT n FROM counters WHERE k=?', 'imfx:g:' + day); if (g && g.n >= 200) throw fail(429, 'Misafirler için bugünkü görsel işleme hakkı doldu. Giriş yaparak devam edebilirsiniz.'); }
       const bytes = Uint8Array.from(atob(mt[2]), c => c.charCodeAt(0)); if (bytes.length > 15 * 1048576) throw fail(413, 'Görsel çok büyük (en çok 15 MB)');
       const mk = () => new Response(bytes).body;
       let info = null; try { info = await env.IMAGES.info(mk()); } catch (e) { throw fail(400, 'Görsel okunamadı'); }
@@ -309,7 +320,7 @@ function App(req, env, ctx, url) {
       const once = () => { let h = env.IMAGES.input(mk()); h = op === 'bg' ? h.transform({ segment: 'foreground' }) : h.transform({ width: Math.min(6000, (info.width || 1000) * k), height: Math.min(6000, (info.height || 1000) * k), fit: { mode: 'contain', upscale: 'generate' } }); return h.output({ format: fmt, ...(fmt === 'image/jpeg' ? { quality: 92 } : {}) }); };
       let out; for (let i = 0; i < 3 && !out; i++) { try { out = (await once()).response(); } catch (e) { const msg = String(e && e.message || e); if (i < 2 && /9529|busy|meşgul|timeout/i.test(msg)) { await new Promise(r => setTimeout(r, 1200 * (i + 1))); continue; } throw fail(502, /9529|busy/i.test(msg) ? 'Görsel işleme hizmeti şu an yoğun, birazdan tekrar deneyin' : 'Görsel işlenemedi: ' + msg.slice(0, 160)); } }
       const buf = new Uint8Array(await out.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-      await bump('imfx:' + day + ':' + op, 1, 35 * 864e5); await bump('imfx:u:' + u.id + ':' + day, 1, 3 * 864e5);
+      await bump('imfx:' + day + ':' + op, 1, 35 * 864e5); await bump('imfx:u:' + u.id + ':' + day, 1, 3 * 864e5); if (u.guest) await bump('imfx:g:' + day, 1, 3 * 864e5);
       return json(200, { src: 'data:' + fmt + ';base64,' + btoa(bin), w: info.width, h: info.height, op });
     }
     if (m === 'POST' && p === '/api/ai/suggest') {   // açık tasarıma özel, uygulanabilir 5 öneri
@@ -632,7 +643,7 @@ function App(req, env, ctx, url) {
         const v = k => (R[k].results[0] || { n: 0 }).n, L = k => R[k].results || [];
         return json(200, { users: v(0), admins: v(1), disabled: v(2), active1: v(3), active7: v(4), active30: v(5), new7: v(6), new30: v(7), projects: v(8), usertpl: v(9), uploads: v(10), bytes: v(11), stock: v(12), templates: v(13), sessions: v(14), failed: v(15), locked: v(16),
           series: { day0, signups: series(L(17)), edits: series(L(18)), logins: series(L(19)) }, top: L(20), requests: L(21),
-          signup: ST.signup, announce: ST.announce, annLevel: ST.annLevel, maintenance: ST.maintenance, domains: ST.domains, quotaMB: ST.quotaMB, mail: MAIL, translate: !!TR_URL, runtime: 'cloudflare', version: APP_VERSION });
+          signup: ST.signup, guest: ST.guest, announce: ST.announce, annLevel: ST.annLevel, maintenance: ST.maintenance, domains: ST.domains, quotaMB: ST.quotaMB, mail: MAIL, translate: !!TR_URL, runtime: 'cloudflare', version: APP_VERSION });
       }
       if (m === 'GET' && p === '/api/admin/settings') return json(200, { ...ST, mail: MAIL });
       if (m === 'GET' && p === '/api/admin/org') return json(200, { ...(await org()), adminEmail: String(env.ADMIN_EMAIL || '') });
@@ -650,8 +661,8 @@ function App(req, env, ctx, url) {
       }
       if (m === 'PUT' && p === '/api/admin/settings') {
         const b = await readBody(req, 20000), nx = { signup: b.signup === undefined ? ST.signup : !!b.signup, quotaMB: b.quotaMB === undefined ? ST.quotaMB : Math.max(1, Math.min(100000, +b.quotaMB || ST.quotaMB)), announce: b.announce === undefined ? ST.announce : String(b.announce).slice(0, 500),
-          annLevel: ['info', 'warn', 'ok'].includes(b.annLevel) ? b.annLevel : ST.annLevel, domains: b.domains === undefined ? ST.domains : cleanDomains(b.domains), maintenance: b.maintenance === undefined ? ST.maintenance : !!b.maintenance, mmsg: b.mmsg === undefined ? ST.mmsg : String(b.mmsg).slice(0, 300), features: b.features === undefined ? ST.features : cleanFeat({ ...ST.features, ...b.features }) };
-        const ch = Object.keys(nx).filter(k => JSON.stringify(nx[k]) !== JSON.stringify(ST[k])), AD = { signup: 'üyelik ' + (nx.signup ? 'açık' : 'kapalı'), quotaMB: 'kota ' + nx.quotaMB + ' MB', announce: 'duyuru', annLevel: 'duyuru türü', domains: 'izinli alanlar: ' + (nx.domains.join(', ') || 'hepsi'), maintenance: 'bakım modu ' + (nx.maintenance ? 'açık' : 'kapalı'), mmsg: 'bakım mesajı', features: 'özellikler: ' + FEAT.filter(k => !nx.features[k]).map(k => FEAT_TR[k] + ' kapalı').join(', ') };
+          annLevel: ['info', 'warn', 'ok'].includes(b.annLevel) ? b.annLevel : ST.annLevel, domains: b.domains === undefined ? ST.domains : cleanDomains(b.domains), maintenance: b.maintenance === undefined ? ST.maintenance : !!b.maintenance, mmsg: b.mmsg === undefined ? ST.mmsg : String(b.mmsg).slice(0, 300), features: b.features === undefined ? ST.features : cleanFeat({ ...ST.features, ...b.features }), guest: b.guest === undefined ? ST.guest : !!b.guest };
+        const ch = Object.keys(nx).filter(k => JSON.stringify(nx[k]) !== JSON.stringify(ST[k])), AD = { signup: 'üyelik ' + (nx.signup ? 'açık' : 'kapalı'), quotaMB: 'kota ' + nx.quotaMB + ' MB', announce: 'duyuru', annLevel: 'duyuru türü', domains: 'izinli alanlar: ' + (nx.domains.join(', ') || 'hepsi'), maintenance: 'bakım modu ' + (nx.maintenance ? 'açık' : 'kapalı'), mmsg: 'bakım mesajı', guest: 'giriş ' + (nx.guest ? 'zorunlu değil (misafir kullanımı açık)' : 'zorunlu'), features: 'özellikler: ' + FEAT.filter(k => !nx.features[k]).map(k => FEAT_TR[k] + ' kapalı').join(', ') };
         if (ch.includes('features') && !FEAT.some(k => !nx.features[k])) AD.features = 'tüm özellikler açık';
         await run("INSERT OR REPLACE INTO config(k,v) VALUES('settings',?)", JSON.stringify(nx)); if (ch.length) await audit(u.email, 'sistem ayarlarını değiştirdi', ch.map(k => AD[k]).join('; ')); return json(200, { ok: true, settings: nx });
       }
@@ -803,7 +814,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.13.0-mau';
+const APP_VERSION = '1.13.1-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */

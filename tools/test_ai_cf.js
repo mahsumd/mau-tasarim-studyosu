@@ -19,7 +19,9 @@ async function server(port, fake) {
     const { call, reg } = S; const ckA = await reg('yonetici@ornek.com'), ckU = await reg('hoca@artuklu.edu.tr');
     let r = await call('GET', '/api/ai', null, ckU), j = await r.json();
     ok('AI durumu: bağlı ve açık, varsayılan sınırlar', j.on && j.connected && j.image && j.textDay === 40 && j.imageDay === 5 && j.used.text === 0, JSON.stringify(j));
-    r = await call('GET', '/api/ai'); ok('giriş yapmayan AI kullanamaz', r.status === 401, r.status);
+    r = await call('GET', '/api/ai'); ok('misafir (giriş yapmadan) AI durumunu görür', r.status === 200, r.status);
+    await call('PUT', '/api/admin/settings', { guest: false }, ckA); r = await call('GET', '/api/ai'); ok('giriş zorunluyken giriş yapmayan AI kullanamaz', r.status === 401, r.status);
+    await call('PUT', '/api/admin/settings', { guest: true }, ckA);
     r = await call('POST', '/api/ai/brief', { text: '12 Mayıs 2027 saat 14:00 Kongre Merkezi yapay zeka semineri' }, ckU); j = await r.json();
     ok('Hızlı Başlat isteği alanlara ayrılır (düşünme bölümü ve HTML temizlenir)', r.status === 200 && j.title === 'Yapay Zekâ ve Eğitim Semineri' && j.time === '14:00' && j.speakers[0] === 'Prof. Dr. Ali Yılmaz' && j.org === 'Mardin Artuklu Üniversitesi b', JSON.stringify(j));
     r = await call('POST', '/api/ai/text', { op: 'kisalt', text: 'Uzun bir duyuru metni' }, ckU); j = await r.json(); ok('metin kısaltma', r.status === 200 && j.list.length === 1 && j.list[0].startsWith('Düzenlendi'), JSON.stringify(j));
