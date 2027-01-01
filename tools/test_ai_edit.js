@@ -45,6 +45,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const s0 = sub.y - sub.height / 2; await madiAiEdit.apply([{ op: 'set', id: title.id, props: { fontSize: title.fontSize * 1.6 } }]);
       const t2 = state.elements.find(e => e.id === title.id), s2 = state.elements.find(e => e.id === sub.id); return { titleBottom: t2.y + t2.height / 2, subTop: s2.y - s2.height / 2, s0, H: state.canvas.height, maxBottom: Math.max(...state.elements.filter(e => !e.locked).map(e => e.y + e.height / 2)) }; });
     ok('büyüyen başlık alt başlığın üstüne binmez (alttakiler aşağı kayar), tuvalden taşmaz', rf.subTop >= rf.titleBottom - 1 && rf.subTop > rf.s0 && rf.maxBottom <= rf.H + 1, JSON.stringify(rf));
+    const rc = await P.evaluate(async () => { const s = state.elements.find(e => e.type === 'svglayer' && /#[0-9a-f]{6}/i.test(e.markup || '')); const c = (s.markup.match(/#[0-9a-f]{6}/i) || [])[0]; const ref0 = s.ref; await madiAiEdit.apply([{ op: 'recolor', from: c, to: '#0b2d66' }]); const s2 = state.elements.find(e => e.id === s.id); const dom = document.getElementById('el-' + s.id); return { changed: /#0b2d66/i.test(s2.markup), newRef: s2.ref !== ref0, dom: dom ? /0b2d66|rgb\(11, ?45, ?102\)/i.test(dom.innerHTML) : null }; });
+    ok('şekil katmanı yeniden renklendirilince ekranda da değişir (yeni referans)', rc.changed && rc.newRef && rc.dom !== false, JSON.stringify(rc));
     // sunucu güvenliği
     const bad = await P.evaluate(async () => [(await fetch('/api/ai/edit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ prompt: '' }) })).status]);
     ok('boş istek 400', bad[0] === 400);

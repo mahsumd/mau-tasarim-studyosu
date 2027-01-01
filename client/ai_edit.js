@@ -21,12 +21,13 @@
       const o = { id: e.id, t: e.type === 'svglayer' ? 'sekil' : e.type === 'photo' || e.type === 'image' ? 'fotograf' : e.type, ad: e.name || undefined, x: r1(e.x), y: r1(e.y), w: r1(e.width), h: r1(e.height) };
       if (e.type === 'text') Object.assign(o, { text: String(e.text || '').slice(0, 240), fontSize: e.fontSize, fontFamily: e.fontFamily, fontWeight: e.fontWeight, fill: e.fill, textAlign: e.textAlign });
       if (e.type === 'shape') Object.assign(o, { sekil: e.shape, fill: e.fill, stroke: e.stroke });
-      if (e.type === 'svglayer') { const cs = [...new Set((String(e.markup || '').match(/#[0-9a-f]{6}\b/gi) || []).map(x => x.toLowerCase()))].slice(0, 5); if (cs.length) o.renkler = cs; }
+      if (e.type === 'svglayer') { const cs = [...new Set((String(mk(e)).match(/#[0-9a-f]{6}\b/gi) || []).map(x => x.toLowerCase()))].slice(0, 5); if (cs.length) o.renkler = cs; }
       if (e.opacity != null && e.opacity !== 1) o.opacity = e.opacity; if (e.rotation) o.rotation = e.rotation; if (e.locked) o.kilitli = true;
       return o;
     });
   }
 
+  const mk = e => e.markup || (typeof LAYER_STORE !== 'undefined' && LAYER_STORE[e.ref]) || '';
   /* metin yüksekliğini içeriğe göre yeniden hesaplar (üst kenar sabit kalır) */
   const mc = document.createElement('canvas').getContext('2d');
   function refit(e) {
@@ -50,7 +51,7 @@
         if (e.type === 'photo' && (p.width !== undefined || p.height !== undefined)) e.ar = e.width / e.height;
         clampIn(e); n++; }
       else if (o.op === 'recolor') { const f = o.from.toLowerCase(), t = o.to, re = new RegExp(f.replace('#', '#'), 'gi'); const list = o.id ? [byId(o.id)].filter(Boolean) : state.elements;
-        list.forEach(e => { let hit = 0; ['fill', 'stroke', 'borderColor'].forEach(k => { if (typeof e[k] === 'string' && e[k].toLowerCase() === f) { e[k] = t; hit = 1; } }); if (e.type === 'svglayer' && e.markup && re.test(e.markup)) { e.markup = e.markup.replace(re, t); hit = 1; } re.lastIndex = 0; if (hit) n++; });
+        list.forEach(e => { let hit = 0; ['fill', 'stroke', 'borderColor'].forEach(k => { if (typeof e[k] === 'string' && e[k].toLowerCase() === f) { e[k] = t; hit = 1; } }); const src = e.type === 'svglayer' ? mk(e) : ''; if (src && re.test(src)) { re.lastIndex = 0; e.markup = src.replace(re, t); e.ref = 'X_ai_' + Math.random().toString(36).slice(2, 11); hit = 1; } re.lastIndex = 0; if (hit) n++; });
         if (!o.id && typeof state.canvas.background === 'string' && new RegExp(f, 'i').test(state.canvas.background)) { state.canvas.background = state.canvas.background.replace(new RegExp(f, 'gi'), t); n++; } }
       else if (o.op === 'bg') { state.canvas.background = o.value; n++; }
       else if (o.op === 'delete') { const i = state.elements.findIndex(e => e.id === o.id); if (i >= 0 && !state.elements[i].locked) { state.elements.splice(i, 1); n++; } }
@@ -60,24 +61,31 @@
       else if (o.op === 'photo') { const e = byId(o.id); if (e && (e.type === 'photo' || e.type === 'image')) photos.push([e, o.prompt]); }
     }
     try { await Promise.all([...fonts].map(f => document.fonts.load(f))); } catch (er) { }
-    const grown = [];
-    state.elements.forEach(e => { if (e.__refit) { delete e.__refit; const ob = e.y + e.height / 2; refit(e); clampIn(e); const d = e.y + e.height / 2 - ob; if (d > 1) grown.push([e, ob, d]); } });
-    reflow(grown);
+    const fix = state.elements.filter(e => e.__refit); fix.forEach(e => { delete e.__refit; e.__ob = e.y + e.height / 2; e.__top = e.y - e.height / 2; });
+    const ys = new Map(state.elements.map(e => [e, e.y]));
+    const Wc = state.canvas.width, Hc = state.canvas.height, movable = () => state.elements.filter(e => !e.locked && e.width * e.height < Wc * Hc * 0.5), lim = Math.max(Hc - 6, ...movable().map(e => e.y + e.height / 2));
+    for (let k = 0; k < 14; k++) {   // büyüt → alttakileri it → taşarsa büyüyen yazıyı %5 küçültüp yeniden dene
+      state.elements.forEach(e => { e.y = ys.get(e) != null ? ys.get(e) : e.y; });
+      const grown = []; fix.forEach(e => { e.y = e.__top + e.height / 2; refit(e); clampIn(e); const d = e.y + e.height / 2 - e.__ob; if (d > 1) grown.push([e, e.__ob, d]); });
+      const clash = reflow(grown);
+      const over = Math.max(0, ...movable().map(e => e.y + e.height / 2 - lim));
+      if ((over <= 0 && !clash) || !grown.length) break; grown.forEach(([e]) => { e.fontSize = Math.round(e.fontSize * 0.95 * 10) / 10; });
+    }
+    fix.forEach(e => { delete e.__ob; delete e.__top; });
     redraw();
     if (photos.length && onPhoto) { for (const [e, pr] of photos.slice(0, 2)) { try { onPhoto('Yeni fotoğraf üretiliyor…'); const ar = e.width / e.height, asp = ar > 1.5 ? '16:9' : ar > 1.15 ? '4:3' : ar < 0.62 ? '9:16' : ar < 0.85 ? '4:5' : '1:1'; const r = await api('POST', '/ai/image', { prompt: pr, aspect: asp, smart: true, brand: false, style: 'foto' }); e.src = r.src; e.zoom = 1; e.offX = 0; e.offY = 0; n++; redraw(); } catch (er) { say('Fotoğraf üretilemedi: ' + er.message, 5000); } } }
     return n;
   }
   /* büyüyen yazının altındaki öğeleri aşağı iter (kilitli zeminler ve onu kapsayan büyük paneller yerinde kalır) */
-  function reflow(grown) {
-    const W = state.canvas.width, H = state.canvas.height;
-    grown.sort((a, b) => a[1] - b[1]).forEach(([g, ob, d]) => {
-      const gl = g.x - g.width / 2, gr = g.x + g.width / 2, gt = g.y - g.height / 2;
-      state.elements.forEach(e => { if (e === g || e.locked) return; const t = e.y - e.height / 2, l = e.x - e.width / 2, r = e.x + e.width / 2;
-        if (t < ob - 3 || r < gl || l > gr) return; if (e.width * e.height > W * H * 0.5) return; if (t < gt) return; e.y += d; });
-    });
-    // tuvalin altından taşan olursa hepsini birlikte biraz yukarı topla
-    const mv = grown.length ? state.elements.filter(e => !e.locked && e.width * e.height < W * H * 0.5) : []; const over = Math.max(0, ...mv.map(e => e.y + e.height / 2 - (H - 8)));
-    if (over > 0) { const top = Math.min(...grown.map(x => x[0].y - x[0].height / 2)); mv.forEach(e => { if (e.y - e.height / 2 >= top - 2) e.y -= over; }); }
+  function reflow(grown) {   // yalnızca gerçekten çakışan öğeler, çakışma kadar iner; alt kenara yaslı öğeler (imza, kurum adı) sabit kalır
+    const W = state.canvas.width, H = state.canvas.height, top = e => e.y - e.height / 2, bot = e => e.y + e.height / 2;
+    const free = state.elements.filter(e => !e.locked && e.width * e.height < W * H * 0.5), anch = e => bot(e) > H - 44 && e.height < 60;
+    let conflict = false;
+    grown.forEach(([g]) => { const q = [g], seen = new Set([g]);
+      while (q.length) { const a = q.shift(), al = a.x - a.width / 2, ar = a.x + a.width / 2;
+        free.forEach(e => { if (seen.has(e)) return; const l = e.x - e.width / 2, r = e.x + e.width / 2; if (r <= al || l >= ar) return; if (top(e) < top(a) + 2) return;
+          const need = bot(a) + 6 - top(e); if (need <= 0) return; if (anch(e)) { conflict = true; return; } e.y += need; seen.add(e); q.push(e); }); } });
+    return conflict;
   }
   function redraw() {
     DOM.posterCanvas.style.background = state.canvas.background;
