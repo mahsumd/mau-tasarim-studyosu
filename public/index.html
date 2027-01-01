@@ -16235,6 +16235,11 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     let lay = cn.layout; const c = { tag: cn.tag, title: cn.title, sub: cn.sub, date: cn.date, time: cn.time, place: cn.place, speaker: cn.speaker, role: cn.role, num: cn.num, unitw: cn.unitw, day: cn.day, month: cn.month, icon: cn.icon, big: cn.big, ts: cn.ts, tw: cn.tw };
     const it = cn.items || [];
     if (lay === 'calendar' && !c.day) { const mm = /(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)/.exec(cn.date || ''); if (mm && MONTHS.some(x => x.toLowerCase() === mm[2].toLowerCase())) { c.day = mm[1]; c.month = mm[2]; } else lay = 'burst'; }
+    if (lay === 'countdown' && !/^\d{1,3}$/.test(String(c.num || '').trim())) {   // kalan günü tarihten hesapla
+      const mm = /(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)(?:\s+(\d{4}))?/.exec(cn.date || ''), mi = mm ? MONTHS.findIndex(x => x.toLocaleLowerCase('tr-TR') === mm[2].toLocaleLowerCase('tr-TR')) : -1;
+      if (mi >= 0) { const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()); let d = new Date(mm[3] ? +mm[3] : now.getFullYear(), mi, +mm[1]); if (!mm[3] && d < t0) d = new Date(now.getFullYear() + 1, mi, +mm[1]); const k = Math.round((d - t0) / 864e5); if (k > 0 && k < 1000) { c.num = String(k); c.unitw = 'GÜN'; } else c.num = ''; } else c.num = '';
+      if (!c.num) lay = 'typo';
+    }
     if ((lay === 'countdown' || lay === 'stat') && !c.num) lay = lay === 'stat' ? 'typo' : 'burst';
     if (lay === 'icon' && !c.icon) c.icon = 'sun';
     if (lay === 'info' || lay === 'checklist') { c.items = it.map(x => Array.isArray(x) ? x.filter(Boolean).join(' — ') : x).filter(Boolean).slice(0, lay === 'info' ? 4 : 5); if (!c.items.length) lay = 'announce'; }
