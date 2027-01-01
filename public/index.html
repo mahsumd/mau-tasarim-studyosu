@@ -16524,7 +16524,11 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     grown.forEach(([g]) => { const q = [g], seen = new Set([g]);
       while (q.length) { const a = q.shift(), al = a.x - a.width / 2, ar = a.x + a.width / 2;
         free.forEach(e => { if (seen.has(e)) return; const l = e.x - e.width / 2, r = e.x + e.width / 2; if (r <= al || l >= ar) return; if (a.__new ? (e.__new || e.y < top(a)) : top(e) < top(a) + 2) return;
-          const need = bot(a) + 6 - top(e); if (need <= 0) return; if (anch(e)) { conflict = true; return; } e.y += need; seen.add(e); q.push(e); }); } });
+          const need = bot(a) + 6 - top(e); if (need <= 0) return; if (anch(e)) { conflict = true; return; }
+          // iç içe öğeler (hap zemini + yazısı, kutu + içeriği) birlikte kayar
+          const inn = (x, y) => x.x - x.width / 2 >= y.x - y.width / 2 - 2 && x.x + x.width / 2 <= y.x + y.width / 2 + 2 && top(x) >= top(y) - 2 && bot(x) <= bot(y) + 2;
+          const grp = [e].concat(free.filter(c => c !== e && !seen.has(c) && c !== a && (inn(c, e) || inn(e, c))));
+          grp.forEach(c => { c.y += need; seen.add(c); q.push(c); }); }); } });
     return conflict;
   }
   function redraw() {

@@ -60,6 +60,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const a = state.elements.find(e => e.text === 'Doç. Dr. Can Er'), b = state.elements.find(e => e.text === 'Felsefe Bölümü'); const T = state.elements.filter(e => e.type === 'text' && e !== a && e !== b), gap = b.y - b.height / 2 - (a.y + a.height / 2), between = T.filter(e => e.y > a.y && e.y < b.y && Math.abs(e.x - a.x) < a.width / 2 + e.width / 2).map(e => e.text.slice(0, 15));
       return { ok: b.y - b.height / 2 >= a.y + a.height / 2 - 1 && gap < 16 && !between.length, gap, between, a: [a.y, a.height, a.fontSize], b: [b.y, b.height, b.fontSize], H: state.canvas.height, sub: [sub.y, sub.height] }; });
     ok('iki yeni satır (ad + birim) birbirinin üstüne binmez', two.ok, JSON.stringify(two));
+    await P.evaluate(async () => { const L = await madiTplPro.buildAll({ only: ['soy-web-1'] }); window.__madiHome.openProject({ id: 'p_test4', name: 'Test4', d: L[0].d }); window.__madiHome.hide(); }); await P.waitForTimeout(1500);
+    const pl = await P.evaluate(async () => { const sub = state.elements.find(e => e.type === 'text' && /Dergi/.test(e.text)), pt = state.elements.find(e => e.name === 'Tarih, saat, yer'), pb = state.elements.find(e => e.name === 'Bilgi zemini'); const d0 = pt.y - pb.y;
+      await madiAiEdit.apply([{ op: 'add', props: { text: 'Prof. Dr. Ayşe Demir', x: sub.x, y: sub.y, width: sub.width, fontSize: 15, fill: '#ffffff' } }, { op: 'add', props: { text: 'Bilgi ve Belge Yönetimi', x: sub.x, y: sub.y, width: sub.width, fontSize: 11, fill: '#ffffff' } }]);
+      return { same: Math.abs((pt.y - pb.y) - d0) < 0.5, moved: pb.y }; });
+    ok('hap zemini ve içindeki yazı birlikte kayar', pl.same, JSON.stringify(pl));
+    await P.evaluate(async () => { const L = await madiTplPro.buildAll({ only: ['konf-ed-1'] }); window.__madiHome.openProject({ id: 'p_test5', name: 'Test5', d: L[0].d }); window.__madiHome.hide(); }); await P.waitForTimeout(1500);
     // ---- öneriler ----
     ok('eski "MAU Asistan" düğmesi görünmez', await P.evaluate(() => { const d = document.getElementById('mdiLaunchDock'); return !d || getComputedStyle(d).display === 'none'; }));
     await P.evaluate(() => { try { deselect(); } catch (e) { } document.querySelector('#aiEditBar [data-x]').hidden = true; });
