@@ -280,8 +280,14 @@ function App(req, env, ctx, url) {
         '{"op":"add","props":{"text":"…","x":0,"y":0,"width":0,"fontSize":0,"fill":"#hex","fontWeight":"700","fontFamily":"Montserrat","textAlign":"center"}} yeni yazı\n{"op":"photo","id":"(fotoğraf katmanı)","prompt":"yeni fotoğrafın İngilizce, yazısız, tek cümlelik tarifi"} fotoğrafı yapay zekâyla yeniden üretir; yalnızca kullanıcı fotoğrafın değişmesini isterse kullan, gerçek bir kişinin yüzünü asla üretme\n' +
         'Kullanılabilir yazı tipleri: Montserrat, Playfair Display, Oswald, Cinzel, Cormorant Garamond, Great Vibes, Anton, Inter, Poppins, Bebas Neue, Lora, Merriweather, Raleway, Nunito. MAÜ kurumsal rengi bordo #8f1860.\n' +
         'YALNIZCA şu JSON nesnesini döndür: {"ops":[…],"note":"yaptığın değişikliklerin tek cümlelik Türkçe özeti"}. İstek bu tasarımda yapılamıyorsa ops boş olsun ve note nedenini söylesin.';
-      const out = await chat(sys, 'İstek: ' + pr + '\nTasarım: ' + layer, 2200, 0.3);
-      await aiCount('t', 'edit', 30); const j = jsonOf(out); if (!j) throw fail(502, 'Yapay zekâ yanıtı anlaşılamadı, isteği farklı ifade edip tekrar deneyin');
+      /* yanıt bozuk ya da yarım kalsa bile içindeki geçerli işlem nesnelerini kurtarır */
+      const salvage = t => { t = String(t || '').replace(/```(?:json)?/gi, ''); const k = t.indexOf('"ops"'); if (k < 0) return null; let i = t.indexOf('[', k); if (i < 0) return null; const ops = []; let d = 0, st = -1, q = false, esc = false;
+        for (i++; i < t.length; i++) { const ch = t[i]; if (q) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') q = false; continue; } if (ch === '"') { q = true; continue; }
+          if (ch === '{') { if (d === 0) st = i; d++; } else if (ch === '}') { d--; if (d === 0 && st >= 0) { try { ops.push(JSON.parse(t.slice(st, i + 1))); } catch (e) { } st = -1; } } else if (ch === ']' && d === 0) break; }
+        const nm = /"note"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(t); return ops.length ? { ops, note: nm ? nm[1] : '' } : null; };
+      const ask = async temp => { const o = await chat(sys, 'İstek: ' + pr + '\nTasarım: ' + layer, 3200, temp); const jj = jsonOf(o); return jj && Array.isArray(jj.ops) ? jj : salvage(o); };
+      let j = await ask(0.3); if (!j) j = await ask(0.1);
+      await aiCount('t', 'edit', 30); if (!j) throw fail(502, 'Yapay zekâ yanıtı anlaşılamadı, isteği daha kısa adımlara bölüp tekrar deneyin');
       const HEXC = /^#[0-9a-f]{6}$/i, num = (v, a, z) => Number.isFinite(+v) ? Math.max(a, Math.min(z, +v)) : undefined, str = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').slice(0, k);
       const props = (o, add) => { o = o && typeof o === 'object' ? o : {}; const r = {};
         if (o.text != null) r.text = str(o.text, 600); if (o.fontSize != null) r.fontSize = num(o.fontSize, 4, 600); if (o.fontFamily && FONT_OK.test(String(o.fontFamily))) r.fontFamily = String(o.fontFamily);
