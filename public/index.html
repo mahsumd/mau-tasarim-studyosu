@@ -15599,6 +15599,101 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
     b.foot({ color: b.p.mute, unit: c.unit });
   };
 
+  /* ---------------- özel gün simgeleri (100×100 vektör) ---------------- */
+  const star5 = (cx, cy, r, rot) => { const p = []; for (let i = 0; i < 10; i++) { const a = (rot || -90) * Math.PI / 180 + Math.PI / 5 * i, rr = i % 2 ? r * 0.4 : r; p.push((cx + rr * Math.cos(a)).toFixed(2) + ',' + (cy + rr * Math.sin(a)).toFixed(2)); } return p.join(' '); };
+  const ICON = {
+    globe: (s, f) => `<circle cx="50" cy="50" r="40" fill="${f}" opacity=".18"/><circle cx="50" cy="50" r="40" fill="none" stroke="${f}" stroke-width="3.2"/><ellipse cx="50" cy="50" rx="17" ry="40" fill="none" stroke="${f}" stroke-width="2.4"/><path d="M10,50 H90 M15,31 H85 M15,69 H85 M50,10 V90" stroke="${f}" stroke-width="2.4" fill="none"/>`,
+    drop: (s, f) => `<path d="M50,6 C50,6 17,45 17,64 A33,33 0 0 0 83,64 C83,45 50,6 50,6 Z" fill="${f}"/><path d="M33,66 A17,17 0 0 0 47,83" fill="none" stroke="${s}" stroke-width="4.5" stroke-linecap="round" opacity=".85"/>`,
+    book: (s, f) => `<path d="M50,26 C40,18 24,16 8,18 V80 C24,78 40,80 50,88 Z" fill="${f}"/><path d="M50,26 C60,18 76,16 92,18 V80 C76,78 60,80 50,88 Z" fill="${f}" opacity=".72"/><path d="M18,32 C30,31 38,33 44,37 M18,44 C30,43 38,45 44,49 M18,56 C30,55 38,57 44,61 M56,37 C62,33 70,31 82,32 M56,49 C62,45 70,43 82,44 M56,61 C62,57 70,55 82,56" stroke="${s}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+    note: (s, f) => `<path d="M38,72 V24 L80,13 V61" fill="none" stroke="${f}" stroke-width="5.5" stroke-linejoin="round"/><path d="M38,24 L80,13 V25 L38,36 Z" fill="${f}"/><ellipse cx="29" cy="73" rx="12" ry="9" fill="${f}" transform="rotate(-20 29 73)"/><ellipse cx="71" cy="62" rx="12" ry="9" fill="${f}" transform="rotate(-20 71 62)"/>`,
+    olive: (s, f) => `<path d="M16,88 C38,66 58,42 84,12" stroke="${s}" stroke-width="3.2" fill="none" stroke-linecap="round"/>` + [[26,70,-95],[36,82,-15],[40,54,-95],[52,64,-15],[54,38,-100],[66,46,-20],[68,22,-105],[80,28,-25]].map(([x, y, a]) => `<ellipse cx="${x}" cy="${y}" rx="11" ry="4.6" fill="${f}" transform="rotate(${a + 60} ${x} ${y})"/>`).join('') + `<circle cx="47" cy="76" r="4.5" fill="${s}"/><circle cx="73" cy="36" r="4" fill="${s}"/>`,
+    heart: (s, f) => `<path d="M50,88 C20,66 7,48 7,31 A21,21 0 0 1 50,22 A21,21 0 0 1 93,31 C93,48 80,66 50,88 Z" fill="${f}"/>`,
+    pulse: (s, f) => `<path d="M50,88 C20,66 7,48 7,31 A21,21 0 0 1 50,22 A21,21 0 0 1 93,31 C93,48 80,66 50,88 Z" fill="${f}"/><path d="M10,50 H33 L40,36 L48,66 L56,28 L62,50 H90" fill="none" stroke="${s}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`,
+    tulip: (s, f) => `<path d="M50,70 C29,65 22,44 28,20 C37,31 44,33 50,12 C56,33 63,31 72,20 C78,44 71,65 50,70 Z" fill="${f}"/><path d="M50,70 V95" stroke="${s}" stroke-width="3.2"/><path d="M50,90 C40,84 30,83 20,72 C34,72 44,77 50,86 Z M50,92 C58,82 68,79 80,80 C72,89 61,92 50,94 Z" fill="${s}"/>`,
+    nib: (s, f) => `<path d="M50,6 L80,46 L64,94 H36 L20,46 Z" fill="${f}"/><path d="M50,6 V40" stroke="${s}" stroke-width="3"/><circle cx="50" cy="46" r="7" fill="${s}"/><path d="M36,94 H64" stroke="${s}" stroke-width="4"/>`,
+    mic: (s, f) => `<rect x="35" y="6" width="30" height="50" rx="15" fill="${f}"/><path d="M40,20 H60 M40,30 H60 M40,40 H60" stroke="${s}" stroke-width="2" opacity=".6"/><path d="M22,44 A28,28 0 0 0 78,44" fill="none" stroke="${f}" stroke-width="4.5" stroke-linecap="round"/><path d="M50,72 V88 M33,91 H67" stroke="${f}" stroke-width="4.5" stroke-linecap="round"/>`,
+    radio: (s, f) => `<path d="M24,34 L72,10" stroke="${f}" stroke-width="4" stroke-linecap="round"/><rect x="8" y="32" width="84" height="56" rx="9" fill="${f}"/><circle cx="33" cy="60" r="15" fill="none" stroke="${s}" stroke-width="3.5"/><circle cx="33" cy="60" r="5" fill="${s}"/><path d="M58,48 H82 M58,59 H82 M58,70 H82" stroke="${s}" stroke-width="3.5" stroke-linecap="round"/>`,
+    infinity: (s, f) => `<path d="M50,50 C38,30 12,30 12,50 C12,70 38,70 50,50 C62,30 88,30 88,50 C88,70 62,70 50,50 Z" fill="none" stroke="${f}" stroke-width="10" stroke-linejoin="round"/>`,
+    wheat: (s, f) => `<path d="M50,96 V18" stroke="${f}" stroke-width="3"/>` + [26, 38, 50, 62].map(y => `<ellipse cx="41" cy="${y}" rx="7" ry="12" fill="${f}" transform="rotate(-32 41 ${y})"/><ellipse cx="59" cy="${y}" rx="7" ry="12" fill="${f}" transform="rotate(32 59 ${y})"/>`).join('') + `<ellipse cx="50" cy="12" rx="6" ry="11" fill="${f}"/>`,
+    flame: (s, f) => `<path d="M50,4 C62,24 82,38 82,60 A32,32 0 0 1 18,60 C18,44 30,34 34,20 C41,32 44,38 50,42 C55,30 51,18 50,4 Z" fill="${f}"/><path d="M50,92 A16,16 0 0 1 34,76 C34,66 44,60 50,50 C56,60 66,66 66,76 A16,16 0 0 1 50,92 Z" fill="${s}" opacity=".92"/>`,
+    paw: (s, f) => `<path d="M50,50 C64,50 76,64 74,76 C72,88 60,86 50,84 C40,86 28,88 26,76 C24,64 36,50 50,50 Z" fill="${f}"/><ellipse cx="22" cy="44" rx="8.5" ry="11.5" fill="${f}" transform="rotate(-22 22 44)"/><ellipse cx="39" cy="26" rx="8.5" ry="12" fill="${f}" transform="rotate(-8 39 26)"/><ellipse cx="61" cy="26" rx="8.5" ry="12" fill="${f}" transform="rotate(8 61 26)"/><ellipse cx="78" cy="44" rx="8.5" ry="11.5" fill="${f}" transform="rotate(22 78 44)"/>`,
+    candle: (s, f) => `<ellipse cx="50" cy="30" rx="22" ry="26" fill="${s}" opacity=".16"/><path d="M50,8 C59,20 61,29 50,38 C39,29 41,20 50,8 Z" fill="${s}"/><path d="M50,38 V44" stroke="${f}" stroke-width="2"/><rect x="37" y="44" width="26" height="50" rx="3" fill="${f}"/>`,
+    ribbon: (s, f) => `<path d="M50,12 C66,12 68,30 61,43 L34,92 L22,84 L44,46 C37,33 35,12 50,12 Z" fill="${f}"/><path d="M50,12 C34,12 32,30 39,43 L66,92 L78,84 L56,46 C63,33 65,12 50,12 Z" fill="${f}" opacity=".78"/><path d="M42,30 C44,22 56,22 58,30" fill="none" stroke="${s}" stroke-width="3" opacity=".5"/>`,
+    scales: (s, f) => `<path d="M50,14 V86 M30,90 H70 M16,26 H84" stroke="${f}" stroke-width="4.5" stroke-linecap="round"/><path d="M16,26 L5,56 M16,26 L27,56 M84,26 L73,56 M84,26 L95,56" stroke="${f}" stroke-width="2.4"/><path d="M4,56 A12,9 0 0 0 28,56 Z M72,56 A12,9 0 0 0 96,56 Z" fill="${f}"/><circle cx="50" cy="12" r="6" fill="${f}"/>`,
+    pi: (s, f) => `<path d="M14,26 C20,18 28,16 40,16 H88 V30 H70 V74 C70,80 74,83 82,81 L86,92 C72,98 56,94 56,76 V30 H42 V62 C42,80 34,90 24,94 L18,84 C26,78 28,70 28,60 V30 C22,30 20,32 18,36 Z" fill="${f}"/>`,
+    ring: (s, f) => `<circle cx="50" cy="50" r="33" fill="none" stroke="${f}" stroke-width="13"/>`,
+    balloon: (s, f) => `<ellipse cx="50" cy="38" rx="25" ry="29" fill="${f}"/><path d="M50,67 L45,74 H55 Z" fill="${f}"/><path d="M50,74 C43,82 57,88 50,97" stroke="${s}" stroke-width="2.2" fill="none"/><ellipse cx="40" cy="26" rx="6" ry="9" fill="${s}" opacity=".35" transform="rotate(-25 40 26)"/>`,
+    care: (s, f) => `<path d="M50,62 C36,52 28,44 28,36 A11,11 0 0 1 50,31 A11,11 0 0 1 72,36 C72,44 64,52 50,62 Z" fill="${f}"/><path d="M6,56 C20,58 30,66 42,86 M94,56 C80,58 70,66 58,86" stroke="${s}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M6,56 C14,46 24,46 34,56 M94,56 C86,46 76,46 66,56" stroke="${s}" stroke-width="6" fill="none" stroke-linecap="round"/>`,
+    ayyildiz: (s, f) => { const id = 'ay' + uid(); return `<defs><mask id="${id}"><rect width="100" height="100" fill="#fff"/><circle cx="52" cy="50" r="30" fill="#000"/></mask></defs><circle cx="40" cy="50" r="37" fill="${f}" mask="url(#${id})"/><polygon points="${star5(78, 50, 13, 180)}" fill="${f}"/>`; },
+    sun: (s, f) => `<circle cx="50" cy="50" r="20" fill="${f}"/>` + Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<path d="M${(50 + 28 * Math.cos(a)).toFixed(1)},${(50 + 28 * Math.sin(a)).toFixed(1)} L${(50 + 42 * Math.cos(a)).toFixed(1)},${(50 + 42 * Math.sin(a)).toFixed(1)}" stroke="${f}" stroke-width="5" stroke-linecap="round"/>`; }).join('')
+  };
+  // 28) Takvim yaprağı: büyük gün numarası
+  L.calendar = (b, c, img) => {
+    const m = M(b), W = b.w - m * 2, lp = light(b.p.bg);
+    b.rect(0, 0, b.w, b.h, null, { grad: [b.p.bg, b.p.deep, 120], name: 'Zemin', lock: true });
+    b.pattern(0, 0, b.w, b.h, b.p.acc, { s: Math.round(b.w / 8), op: 0.07 });
+    const g0 = b.mark();
+    const cw = Math.min(W * 0.58, b.h * 0.34), ch = cw * 1.08, cx = (b.w - cw) / 2, cy = m + 16, hb = ch * 0.27;
+    const cf = lp ? b.p.deep === '#f3eef0' ? '#8f1860' : b.p.acc : '#ffffff', ci = lp ? '#ffffff' : '#1a1418';
+    b.rect(cx + 7, cy + 12, cw, ch, '#000000', { rx: 18, op: 0.22, name: 'Gölge' });
+    b.rect(cx, cy, cw, ch, cf, { rx: 18, name: 'Takvim yaprağı' });
+    b.svg(cx, cy, cw, hb, `<path d="M0,18 A18,18 0 0 1 18,0 H${(cw - 18).toFixed(1)} A18,18 0 0 1 ${cw.toFixed(1)},18 V${hb.toFixed(1)} H0 Z" fill="${lp ? b.p.ink : b.p.acc}"/>`, 'Takvim başlığı');
+    [0.28, 0.72].forEach(k => { b.circle(cx + cw * k, cy + 6, 5, lp ? b.p.bg : b.p.deep, { name: 'Halka deliği' }); b.rect(cx + cw * k - 2.5, cy - 12, 5, 21, '#d4d4d8', { rx: 2.5, name: 'Halka' }); });
+    b.text(String(c.month || '').toLocaleUpperCase('tr-TR'), { x: cx, y: cy + hb / 2 + 3, w: cw, size: cw * 0.11, weight: '800', ls: 3, align: 'center', vc: true, lines: 1, color: lp ? b.p.bg : light(b.p.acc) ? b.p.deep : '#ffffff', name: 'Ay' });
+    b.text(c.day, { x: cx, y: cy + hb + (ch - hb) / 2 - 2, w: cw, size: (ch - hb) * 0.74, weight: '700', font: 'Oswald', align: 'center', vc: true, lh: 1.05, lines: 1, color: ci, name: 'Gün' });
+    let y = cy + ch + 34;
+    if (c.tag) y = b.text(c.tag, { x: m, y, w: W, size: 10, weight: '700', ls: 2.8, upper: true, align: 'center', color: b.p.acc, name: 'Etiket' }) + 10;
+    y = b.text(c.title, { x: m, y, w: W, size: b.fmt === 'story' ? 40 : 34, weight: '700', font: 'Playfair Display', align: 'center', lh: 1.1, maxH: b.h * 0.22, name: 'Başlık' });
+    if (c.sub) b.text(c.sub, { x: m + 10, y: y + 10, w: W - 20, size: 12, color: b.p.mute, align: 'center', lh: 1.45, maxH: b.h * 0.14, name: 'Alt metin' });
+    b.center(g0, m, b.h - m - 30, 0.45);
+    b.foot({ color: b.p.mute, align: 'center', line: false, unit: '' });
+  };
+  // 29) Kutlama: ışın demeti, konfeti, madalyon
+  L.burst = (b, c) => {
+    const m = M(b), W = b.w - m * 2; b.bg = b.p.bg;
+    const cx = b.w / 2, cy = b.h * (b.fmt === 'story' ? 0.42 : 0.44), R = Math.hypot(b.w, b.h), n = 32, rays = [];
+    for (let i = 0; i < n; i += 2) { const a1 = i * 2 * Math.PI / n, a2 = (i + 1) * 2 * Math.PI / n; rays.push(`<polygon points="${cx},${cy} ${(cx + R * Math.cos(a1)).toFixed(1)},${(cy + R * Math.sin(a1)).toFixed(1)} ${(cx + R * Math.cos(a2)).toFixed(1)},${(cy + R * Math.sin(a2)).toFixed(1)}"/>`); }
+    b.svg(0, 0, b.w, b.h, `<g fill="${b.p.ink}" opacity=".06">${rays.join('')}</g>`, 'Işınlar', { lock: true });
+    const r = Math.min(W * 0.46, b.h * 0.27);
+    let sd = c.seed || 17; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280, cols = [b.p.acc, b.p.ink, b.p.soft, b.p.mute], k = [];
+    for (let i = 0; i < 70; i++) { const x = rnd() * b.w, y = rnd() * b.h; if (Math.hypot(x - cx, y - cy) < r + 26 || y > b.h - 60 || (c.sub && y > cy + r + 20 && y < cy + r + 100)) continue; const w = 3 + rnd() * 5, h = 7 + rnd() * 8; k.push(rnd() > 0.35 ? `<rect x="${(x - w / 2).toFixed(1)}" y="${(y - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${cols[i % 4]}" transform="rotate(${Math.round(rnd() * 180)} ${x.toFixed(1)} ${y.toFixed(1)})"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(2 + rnd() * 2.5).toFixed(1)}" fill="${cols[(i + 1) % 4]}"/>`); }
+    b.svg(0, 0, b.w, b.h, k.join(''), 'Konfeti', { lock: true, op: 0.9 });
+    b.circle(cx, cy, r + 16, null, { stroke: b.p.acc, sw: 1, op: 0.6, name: 'Dış halka' });
+    b.circle(cx, cy, r, b.p.deep, { name: 'Madalyon' });
+    b.svg(cx - r + 8, cy - r + 8, (r - 8) * 2, (r - 8) * 2, `<circle cx="${r - 8}" cy="${r - 8}" r="${r - 9}" fill="none" stroke="${b.p.acc}" stroke-width="1.4" stroke-dasharray="2 5" stroke-linecap="round"/>`, 'Noktalı halka');
+    b.text(c.tag || '', { x: cx - r * 0.8, y: cy - r * 0.56, w: r * 1.6, size: 9.5, weight: '700', ls: 2.6, upper: true, color: b.p.acc, align: 'center', lines: 2, name: 'Etiket' });
+    b.text(c.title, { x: cx - r * 0.8, y: cy + 2, w: r * 1.6, size: 38, weight: '700', font: 'Playfair Display', align: 'center', lh: 1.06, maxH: r * 0.9, vc: true, name: 'Başlık' });
+    if (c.date) b.text(c.date, { x: cx - r * 0.7, y: cy + r * 0.5, w: r * 1.4, size: 11, weight: '700', ls: 1.5, upper: true, align: 'center', color: b.p.acc, lines: 1, name: 'Tarih' });
+    if (c.sub) b.text(c.sub, { x: m + 10, y: cy + r + 34, w: W - 20, size: 13, color: b.p.ink, align: 'center', lh: 1.45, maxH: b.h - (cy + r + 34) - 50, name: 'Mesaj' });
+    b.foot({ color: b.p.mute, align: 'center', line: false, unit: '' });
+  };
+  // 30) Sembol: büyük vektör simge (ortada ya da dev köşe silueti)
+  L.icon = (b, c) => {
+    const m = M(b), W = b.w - m * 2, s = Math.min(b.w, b.h), f = c.ic || b.p.acc, sk = c.ic2 || (light(b.p.bg) ? b.p.bg : b.p.deep);
+    b.rect(0, 0, b.w, b.h, null, { grad: [b.p.bg, b.p.deep, 150], name: 'Zemin', lock: true });
+    const mk = k => ICON[c.icon](k, f);
+    if (c.big) {
+      const z = s * 0.98; b.svg(b.w - z * 0.72, b.h - z * 0.78, z, z, ICON[c.icon](b.p.bg, b.p.acc), 'Dev simge', { vbw: 100, vbh: 100, op: 0.16, lock: true });
+      const z2 = s * 0.2; b.svg(m, m, z2, z2, mk(sk), 'Simge', { vbw: 100, vbh: 100 });
+      let y = m + z2 + 24; const g0 = b.mark();
+      if (c.date) y = b.text(c.date, { x: m, y, w: W, size: 12, weight: '800', ls: 2.6, upper: true, color: b.p.acc, name: 'Tarih' }) + 10;
+      y = b.text(c.title, { x: m, y, w: W * 0.92, size: b.fmt === 'story' ? 54 : 44, weight: '800', lh: 1.02, ls: -0.6, maxH: b.h * 0.4, name: 'Başlık' });
+      b.rect(m, y + 16, 56, 4, b.p.acc, { rx: 2, name: 'Vurgu' });
+      if (c.sub) b.text(c.sub, { x: m, y: y + 34, w: W * 0.8, size: 13, color: b.p.mute, lh: 1.5, maxH: b.h * 0.2, name: 'Alt metin' });
+      b.center(g0, m + z2 + 18, b.h - m - 60, b.fmt === 'story' ? 0.42 : 0.32);
+    } else {
+      const g0 = b.mark(), r = s * (b.fmt === 'story' ? 0.27 : 0.22), cx = b.w / 2;
+      b.circle(cx, m + r + 6, r, b.p.ink, { op: 0.07, name: 'Hale' }); b.circle(cx, m + r + 6, r + 12, null, { stroke: b.p.acc, sw: 1, op: 0.45, name: 'Halka' });
+      const z = r * 1.3; b.svg(cx - z / 2, m + r + 6 - z / 2, z, z, mk(sk), 'Simge', { vbw: 100, vbh: 100 });
+      let y = m + r * 2 + 36;
+      if (c.date) y = pill(b, String(c.date).toLocaleUpperCase('tr-TR'), cx, y, W) + 16;
+      y = b.text(c.title, { x: m, y, w: W, size: b.fmt === 'story' ? 44 : 36, weight: '800', align: 'center', lh: 1.06, maxH: b.h * 0.24, name: 'Başlık' });
+      if (c.sub) b.text(c.sub, { x: m + 12, y: y + 10, w: W - 24, size: 12.5, color: b.p.mute, align: 'center', lh: 1.45, maxH: b.h * 0.16, name: 'Alt metin' });
+      b.center(g0, m, b.h - m - 30, 0.45);
+    }
+    b.foot({ color: b.p.mute, align: c.big ? 'left' : 'center', line: !!c.big, unit: c.unit });
+  };
+
   /* ---------------- fotoğraflar (FLUX.2 ile özgün; ortak stok görsellere kaydedilir) ---------------- */
   const IMGS = {
     kampus: ['modern university campus building with large glass facade and limestone details at golden hour, students walking, architectural photography, wide angle', '16:9'],
@@ -15638,7 +15733,18 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
     kahve: ['traditional Turkish coffee in ornate copper cup with Mardin stone wall and soft window light, still life, warm tones', '1:1'],
     tiyatro: ['theatre stage with red velvet curtains half open and a single warm spotlight, empty stage, dramatic', '16:9'],
     ova: ['vast green Mesopotamian plain in spring seen from Mardin hills with wildflowers in the foreground, soft morning light, landscape photography', '16:9'],
-    bayrak: ['Turkish flag waving against a clear blue sky, low angle, bright sunlight, patriotic, crisp', '4:5']
+    bayrak: ['Turkish flag waving against a clear blue sky, low angle, bright sunlight, patriotic, crisp', '4:5'],
+    anne: ['mother and young daughter hugging warmly and smiling at home, soft natural window light, tender moment, lifestyle photography', '4:5'],
+    baba: ['father carrying his young son on his shoulders in a green park at sunset, joyful, warm backlight, lifestyle photography', '4:5'],
+    fetih: ['Istanbul historic peninsula skyline with Hagia Sophia and Ottoman mosque domes and minarets at sunrise over the Bosphorus, golden light, cinematic', '4:5'],
+    ud: ['traditional oud musical instrument resting on carved Mardin limestone with warm window light, still life, rich tones', '4:5'],
+    lale: ['field of red and pink tulips in soft spring sunlight, shallow depth of field, dreamy', '9:16'],
+    su: ['clear fresh water splash with droplets, blue water macro, high speed photography, clean bright', '9:16'],
+    dunya: ['planet Earth seen from space showing continents and clouds with a sunrise glow over the horizon, realistic', '4:5'],
+    nevruz: ['spring celebration still life with green wheat sprouts in a clay pot, colorful painted eggs and fresh spring flowers on a wooden table, warm festive light', '4:5'],
+    hayvan: ['cute kitten and puppy lying together on a soft blanket, warm light, adorable, pet photography', '1:1'],
+    mum: ['a single lit candle glowing softly in darkness, remembrance, calm, minimal', '4:5'],
+    gida: ['golden wheat field at sunset with ripe ears close-up, abundance, warm light', '4:5']
   };
   let STOCK = null;
   async function stockMap() { const L = await api('GET', '/stock'); STOCK = {}; L.forEach(x => { const m = /^tp:([a-z0-9_]+)$/.exec(x.name || ''); if (m) STOCK[m[1]] = x.url; }); return STOCK; }
@@ -15661,7 +15767,7 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
   }
 
   /* ---------------- katalog (özgün içerik, Türkçe, kurumsal) ---------------- */
-  const CAT = { konf: 'Konferans ve Sempozyum', soy: 'Söyleşi, Seminer ve Atölye', duy: 'Duyuru ve Haber', gun: 'Özel Gün ve Kandil', tor: 'Mezuniyet ve Tören', sun: 'Sunum', sos: 'Sosyal Medya', bel: 'Belge ve Sertifika', kart: 'Kart ve Davetiye', web: 'Web ve Video', kar: 'Kariyer ve Öğrenci', ter: 'Tercih ve Tanıtım' };
+  const CAT = { konf: 'Konferans ve Sempozyum', soy: 'Söyleşi, Seminer ve Atölye', duy: 'Duyuru ve Haber', gun: 'Özel Gün ve Kandil', tor: 'Mezuniyet ve Tören', sun: 'Sunum', sos: 'Sosyal Medya', bel: 'Belge ve Sertifika', kart: 'Kart ve Davetiye', web: 'Web ve Video', kar: 'Kariyer ve Öğrenci', ter: 'Tercih ve Tanıtım', mil: 'Millî ve Resmî Günler', dun: 'Dünya Günleri' };
   const T = [
     ['konf-ed-1', 'Uluslararası Sempozyum — Editoryal', 'konf', 'ig', 'editorial', 'gece', 'salon', { tag: 'Uluslararası Sempozyum', title: 'Mezopotamya’da Bilim ve Kültür', sub: 'Disiplinlerarası bir buluşma: tarih, dil, sanat ve bilim', date: '12–14 Mayıs 2027', time: '09:30', place: 'Kongre ve Kültür Merkezi', unit: 'Edebiyat Fakültesi' }],
     ['konf-split-1', 'Kongre Duyurusu — Kurumsal Panel', 'konf', 'ig', 'split', 'bordo', 'kampus', { tag: 'Ulusal Kongre', title: 'Sürdürülebilir Kentler ve Mimari Miras', sub: 'Bildiri özetleri için son tarih: 15 Mart 2027', speaker: 'Açılış konuşması: Prof. Dr. Ad Soyad', date: '22 Nisan 2027', time: '10:00', place: 'Kongre Merkezi A Salonu', unit: 'Mimarlık Bölümü' }],
@@ -15686,10 +15792,10 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
     ['gun-kan-3', 'Kadir Gecesi — Desensiz Sade', 'gun', 'kare', 'kandil', 'bordo', '', { tag: 'Bin Aydan Hayırlı', title: 'Kadir Geceniz Mübarek Olsun', sub: 'Mardin Artuklu Üniversitesi ailesi olarak tebrik ederiz.' }],
     ['gun-bay-1', 'Bayram Tebriği — Selçuklu Deseni', 'gun', 'ig', 'pattern', 'zumrut', '', { tag: 'Bayramınız Mübarek Olsun', title: 'Ramazan Bayramı', sub: 'Sevgi, kardeşlik ve huzur dolu nice bayramlara' }],
     ['gun-bay-2', 'Kurban Bayramı — Zarif', 'gun', 'ig', 'elegant', 'tas', 'cami', { tag: 'Bayram Tebriği', title: 'Kurban Bayramınız Mübarek Olsun', sub: 'Paylaşmanın ve dayanışmanın bereketi daim olsun.' }],
-    ['gun-anma-1', 'Anma — 18 Mart', 'gun', 'ig', 'anma', 'gece', 'kis', { tag: 'Saygı ve Minnetle', title: '18 Mart Çanakkale Zaferi ve Şehitleri Anma Günü', sub: 'Aziz şehitlerimizi rahmetle anıyoruz.' }],
-    ['gun-kut-1', '23 Nisan — Duotone', 'gun', 'ig', 'duotone', 'bordo', 'bahar', { tag: '23 Nisan', title: 'Ulusal Egemenlik ve Çocuk Bayramı', sub: 'Kutlu olsun' }],
-    ['gun-kut-2', '19 Mayıs — Tipografik', 'gun', 'story', 'typo', 'bordo', '', { tag: 'Kutlu Olsun', title: '19 Mayıs', sub: 'Atatürk’ü Anma, Gençlik ve Spor Bayramı', date: '19 Mayıs 2027' }],
-    ['gun-kut-3', 'Öğretmenler Günü — Zarif', 'gun', 'kare', 'elegant', 'beyaz', 'kitap', { tag: '24 Kasım', title: 'Öğretmenler Günü Kutlu Olsun', sub: 'Bilgiyi ve emeği paylaşan tüm öğretmenlerimize teşekkürler.' }],
+    ['gun-anma-1', 'Anma — 18 Mart', 'mil', 'ig', 'anma', 'gece', 'kis', { tag: 'Saygı ve Minnetle', title: '18 Mart Çanakkale Zaferi ve Şehitleri Anma Günü', sub: 'Aziz şehitlerimizi rahmetle anıyoruz.' }],
+    ['gun-kut-1', '23 Nisan — Duotone', 'mil', 'ig', 'duotone', 'bordo', 'bahar', { tag: '23 Nisan', title: 'Ulusal Egemenlik ve Çocuk Bayramı', sub: 'Kutlu olsun' }],
+    ['gun-kut-2', '19 Mayıs — Tipografik', 'mil', 'story', 'typo', 'bordo', '', { tag: 'Kutlu Olsun', title: '19 Mayıs', sub: 'Atatürk’ü Anma, Gençlik ve Spor Bayramı', date: '19 Mayıs 2027' }],
+    ['gun-kut-3', 'Öğretmenler Günü — Zarif', 'mil', 'kare', 'elegant', 'beyaz', 'kitap', { tag: '24 Kasım', title: 'Öğretmenler Günü Kutlu Olsun', sub: 'Bilgiyi ve emeği paylaşan tüm öğretmenlerimize teşekkürler.' }],
     ['gun-kut-4', 'Yeni Yıl — Gece', 'gun', 'ig', 'kandil', 'lacivert', 'mardin', { tag: 'Mutlu Yıllar', title: '2027', sub: 'Yeni yılın sağlık, huzur ve başarı getirmesini dileriz.' }],
     ['tor-mez-1', 'Mezuniyet Töreni — Editoryal', 'tor', 'ig', 'editorial', 'lacivert', 'mezuniyet', { tag: 'Mezuniyet Töreni 2027', title: 'Geleceğe Bir Adım', sub: 'Mezunlarımızı ve ailelerini törene davet ediyoruz', date: '25 Haziran 2027', time: '17:00', place: 'Merkez Kampüs Açık Hava Alanı' }],
     ['tor-mez-2', 'Mezuniyet — Zarif Davet', 'tor', 'a4', 'elegant', 'tas', 'mezuniyet', { tag: 'Davet', title: '2026–2027 Akademik Yılı Mezuniyet Töreni', sub: 'Onurlu bu günde sizleri aramızda görmekten mutluluk duyarız.', date: '25 Haziran 2027', time: '17:00', place: 'Merkez Kampüs' }],
@@ -15743,14 +15849,14 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
     ['gun-ram-1', 'Ramazan — Hoş Geldin', 'gun', 'kare', 'kandil', 'bordo', 'fener', { tag: 'On Bir Ayın Sultanı', title: 'Hoş Geldin Ya Şehr-i Ramazan', sub: 'Rahmet ve bereket dolu bir Ramazan dileriz.' }],
     ['gun-kan-4', 'Regaip Kandili — Kemer', 'gun', 'ig', 'arch', 'lacivert', 'cami', { tag: 'Hayırlı Kandiller', title: 'Regaip Kandili', sub: 'Mübarek üç ayların ilk kandilini tebrik ederiz.' }],
     ['gun-mev-1', 'Mevlid Kandili — Desen', 'gun', 'kare', 'pattern', 'gece', '', { tag: 'Hayırlı Kandiller', title: 'Mevlid Kandili', sub: 'Rahmet ve huzur dolu bir gece dileriz' }],
-    ['gun-29-1', '29 Ekim — Bayrak', 'gun', 'ig', 'duotone', 'bordo', 'bayrak', { tag: '29 Ekim', title: 'Cumhuriyet Bayramımız Kutlu Olsun', sub: 'Cumhuriyetimizin 104. yılı' }],
-    ['gun-29-2', '29 Ekim — Tipografik Hikâye', 'gun', 'story', 'typo', 'bordo', '', { tag: 'Cumhuriyet Bayramı', title: '104. Yıl', sub: 'Cumhuriyetimizin kuruluş yıl dönümü kutlu olsun', date: '29 Ekim 2027' }],
-    ['gun-30-1', '30 Ağustos — Zafer', 'gun', 'ig', 'typo', 'lacivert', '', { tag: 'Zafer Bayramı', title: '30 Ağustos', sub: 'Büyük Taarruz’un yıl dönümü kutlu olsun', date: '30 Ağustos 2027' }],
-    ['gun-10-1', '10 Kasım — Anma', 'gun', 'ig', 'anma', 'gece', 'bayrak', { tag: 'Saygı, Minnet ve Özlemle', title: '10 Kasım', sub: 'Cumhuriyetimizin kurucusu Gazi Mustafa Kemal Atatürk’ü vefatının yıl dönümünde anıyoruz.' }],
-    ['gun-15-1', '15 Temmuz — Anma', 'gun', 'kare', 'anma', 'gece', 'bayrak', { tag: 'Demokrasi ve Millî Birlik Günü', title: '15 Temmuz', sub: 'Şehitlerimizi rahmet ve minnetle anıyoruz.' }],
-    ['gun-8m-1', '8 Mart — Modern', 'gun', 'ig', 'bauhaus', 'bordo', '', { tag: '8 Mart', title: 'Dünya Kadınlar Günü', sub: 'Bilimde, sanatta ve hayatın her alanında emeği olan tüm kadınlara' }],
-    ['gun-cev-1', 'Çevre Günü — Gönüllüler', 'gun', 'ig', 'editorial', 'zumrut', 'gonullu', { tag: '5 Haziran Dünya Çevre Günü', title: 'Bir Fidan, Bir Gelecek', sub: 'Kampüste 1.000 fidan dikiyoruz — sen de katıl', font: 'Montserrat', date: '5 Haziran 2027', time: '10:00', place: 'Merkez Kampüs' }],
-    ['gun-kah-1', 'Dünya Kahve Günü — Sosyal', 'gun', 'kare', 'quote', 'tas', 'kahve', { title: 'Gönül ne kahve ister ne kahvehane, gönül sohbet ister kahve bahane.', speaker: 'Türk atasözü', role: '1 Ekim Dünya Kahve Günü' }],
+    ['gun-29-1', '29 Ekim — Bayrak', 'mil', 'ig', 'duotone', 'bordo', 'bayrak', { tag: '29 Ekim', title: 'Cumhuriyet Bayramımız Kutlu Olsun', sub: 'Cumhuriyetimizin 104. yılı' }],
+    ['gun-29-2', '29 Ekim — Tipografik Hikâye', 'mil', 'story', 'typo', 'bordo', '', { tag: 'Cumhuriyet Bayramı', title: '104. Yıl', sub: 'Cumhuriyetimizin kuruluş yıl dönümü kutlu olsun', date: '29 Ekim 2027' }],
+    ['gun-30-1', '30 Ağustos — Zafer', 'mil', 'ig', 'typo', 'lacivert', '', { tag: 'Zafer Bayramı', title: '30 Ağustos', sub: 'Büyük Taarruz’un yıl dönümü kutlu olsun', date: '30 Ağustos 2027' }],
+    ['gun-10-1', '10 Kasım — Anma', 'mil', 'ig', 'anma', 'gece', 'bayrak', { tag: 'Saygı, Minnet ve Özlemle', title: '10 Kasım', sub: 'Cumhuriyetimizin kurucusu Gazi Mustafa Kemal Atatürk’ü vefatının yıl dönümünde anıyoruz.' }],
+    ['gun-15-1', '15 Temmuz — Anma', 'mil', 'kare', 'anma', 'gece', 'bayrak', { tag: 'Demokrasi ve Millî Birlik Günü', title: '15 Temmuz', sub: 'Şehitlerimizi rahmet ve minnetle anıyoruz.' }],
+    ['gun-8m-1', '8 Mart — Modern', 'dun', 'ig', 'bauhaus', 'bordo', '', { tag: '8 Mart', title: 'Dünya Kadınlar Günü', sub: 'Bilimde, sanatta ve hayatın her alanında emeği olan tüm kadınlara' }],
+    ['gun-cev-1', 'Çevre Günü — Gönüllüler', 'dun', 'ig', 'editorial', 'zumrut', 'gonullu', { tag: '5 Haziran Dünya Çevre Günü', title: 'Bir Fidan, Bir Gelecek', sub: 'Kampüste 1.000 fidan dikiyoruz — sen de katıl', font: 'Montserrat', date: '5 Haziran 2027', time: '10:00', place: 'Merkez Kampüs' }],
+    ['gun-kah-1', 'Dünya Kahve Günü — Sosyal', 'dun', 'kare', 'quote', 'tas', 'kahve', { title: 'Gönül ne kahve ister ne kahvehane, gönül sohbet ister kahve bahane.', speaker: 'Türk atasözü', role: '1 Ekim Dünya Kahve Günü' }],
     ['tor-mez-3', 'Mezuniyet — Kemer Portre', 'tor', 'story', 'arch', 'lacivert', 'mezun2', { tag: 'Mezuniyet Töreni 2027', title: 'Tebrikler Mezunlarımız', sub: 'Yolunuz açık, başarınız daim olsun.', date: '25 Haziran 2027', time: '17:00', place: 'Merkez Kampüs' }],
     ['tor-mez-4', 'Mezuniyet — Geri Sayım', 'tor', 'ig', 'countdown', 'bordo', 'mezuniyet', { tag: 'Mezuniyete Son', num: '10', title: 'Mezuniyet Töreni 2027', date: '25 Haziran 2027', place: 'Merkez Kampüs' }],
     ['tor-mez-5', 'Mezuniyet Programı — Akış', 'tor', 'ig', 'agenda', 'tas', '', { tag: 'Tören Programı', title: 'Mezuniyet Töreni', date: '25 Haziran 2027', place: 'Merkez Kampüs Açık Hava Alanı', items: [['16:00', 'Mezunların toplanması', 'Fakülte alanları'], ['17:00', 'Saygı duruşu ve İstiklal Marşı'], ['17:15', 'Rektörün konuşması'], ['17:45', 'Dereceye girenlere ödül'], ['18:30', 'Kep atma ve fotoğraf']] }],
@@ -15786,7 +15892,75 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
     ['web-ban-3', 'Web Manşeti — Kariyer', 'web', 'banner', 'banner', 'lacivert', 'kariyer', { tag: 'Kariyer Fuarı', title: 'Geleceğinle Tanış', date: '16–17 Nisan 2027', place: 'Kongre Merkezi' }],
     ['web-ban-4', 'Web Manşeti — Müze', 'web', 'banner', 'banner', 'tas', 'muze', { tag: 'Kampüs Müzesi', title: 'Geçmişe Açılan Kapı', date: 'Hafta içi 09:00–17:00', place: 'Merkez Kampüs' }],
     ['web-yt-2', 'YouTube — Panel Kaydı', 'web', 'yt', 'thumb', 'gece', 'kongre', { tag: 'PANEL', title: 'Yükseköğretimde Yapay Zekâ', speaker: 'Tam kayıt · 3 konuşmacı' }],
-    ['web-yt-3', 'YouTube — Söyleşi (Kemer)', 'web', 'yt', 'arch', 'bordo', 'soylesi', { tag: 'Söyleşi Kaydı', title: 'Bir Şehri Yazmak', sub: 'Yazar söyleşisinin tamamı' }]
+    ['web-yt-3', 'YouTube — Söyleşi (Kemer)', 'web', 'yt', 'arch', 'bordo', 'soylesi', { tag: 'Söyleşi Kaydı', title: 'Bir Şehri Yazmak', sub: 'Yazar söyleşisinin tamamı' }],
+    // ——— 3. seri: Türkiye ve dünyada önemli günler ———
+    ['mil-ist-1', '12 Mart — İstiklal Marşı (Takvim)', 'mil', 'ig', 'calendar', 'bordo', '', { day: '12', month: 'Mart', tag: 'İstiklal Marşı’nın Kabulünün 106. Yılı', title: 'İstiklal Marşı’nın Kabulü', sub: 'Millî Şairimiz Mehmet Akif Ersoy’u rahmet ve minnetle anıyoruz.' }],
+    ['mil-ist-2', '12 Mart — İstiklal Marşı (Kalem)', 'mil', 'story', 'icon', 'gece', '', { icon: 'nib', big: true, date: '12 Mart 1921', title: 'Korkma, sönmez bu şafaklarda yüzen al sancak', sub: 'İstiklal Marşı’nın kabulünün ve Mehmet Akif Ersoy’u Anma Günü’nün 106. yılı' }],
+    ['mil-tip-1', '14 Mart — Tıp Bayramı (Sembol)', 'mil', 'ig', 'icon', 'lacivert', '', { icon: 'pulse', ic: '#ffffff', ic2: '#0b2d66', date: '14 Mart', title: 'Tıp Bayramı Kutlu Olsun', sub: 'Sağlığımız için gece gündüz emek veren tüm sağlık çalışanlarına teşekkürler.' }],
+    ['mil-tip-2', '14 Mart — Tıp Bayramı (Kutlama)', 'mil', 'kare', 'burst', 'zumrut', '', { tag: '14 Mart', title: 'Tıp Bayramı', date: 'Kutlu olsun', sub: 'Tüm hekimlerimizin ve sağlık çalışanlarımızın bayramını kutlarız.', seed: 31 }],
+    ['mil-fet-1', '29 Mayıs — İstanbul’un Fethi', 'mil', 'ig', 'editorial', 'gece', 'fetih', { tag: '29 Mayıs 1453', title: 'İstanbul’un Fethi', sub: 'Fethin 574. yıl dönümü kutlu olsun', unit: 'Kurumsal İletişim' }],
+    ['mil-fet-2', '29 Mayıs — Fetih (Kemer)', 'mil', 'story', 'arch', 'lacivert', 'fetih', { tag: '29 Mayıs', title: 'Bir Çağ Kapandı, Bir Çağ Açıldı', sub: 'İstanbul’un Fethi’nin 574. yıl dönümü' }],
+    ['mil-dil-1', '26 Eylül — Türk Dil Bayramı', 'mil', 'ig', 'icon', 'tas', '', { icon: 'nib', date: '26 Eylül', title: 'Türk Dil Bayramı', sub: 'Dilimiz kimliğimizdir; güzel ve doğru Türkçe için.' }],
+    ['mil-bas-1', '24 Temmuz — Basın Bayramı', 'mil', 'kare', 'icon', 'gece', '', { icon: 'mic', date: '24 Temmuz', title: 'Gazeteciler ve Basın Bayramı', sub: 'Doğru ve özgür haberciliğin emekçilerine' }],
+    ['mil-gaz-1', '10 Ocak — Çalışan Gazeteciler Günü', 'mil', 'ig', 'calendar', 'lacivert', '', { day: '10', month: 'Ocak', tag: 'Çalışan Gazeteciler Günü', title: 'Haberin Emekçilerine Teşekkürler', sub: 'Kamuoyunu doğru bilgilendiren tüm basın mensuplarının gününü kutlarız.' }],
+    ['mil-ann-1', 'Anneler Günü — Editoryal', 'mil', 'ig', 'editorial', 'bordo', 'anne', { tag: 'Anneler Günü', title: 'Sevginin En Güzel Hâli', sub: 'Tüm annelerimizin Anneler Günü kutlu olsun', unit: 'Kurumsal İletişim' }],
+    ['mil-ann-2', 'Anneler Günü — Lale Kemer', 'mil', 'story', 'arch', 'tas', 'lale', { tag: 'Anneler Günü', title: 'İyi ki Varsın Anne', sub: 'Emeği, sabrı ve sevgisiyle hayatımızı güzelleştiren tüm annelere' }],
+    ['mil-ann-3', 'Anneler Günü — Kalp', 'mil', 'kare', 'icon', 'beyaz', '', { icon: 'heart', date: 'Mayıs’ın ikinci pazarı', title: 'Anneler Günü Kutlu Olsun', sub: 'Dünyanın en güzel mesleği: annelik' }],
+    ['mil-bab-1', 'Babalar Günü — Duotone', 'mil', 'ig', 'duotone', 'lacivert', 'baba', { tag: 'Babalar Günü', title: 'Güçlü Omuzlar, Sonsuz Sevgi', sub: 'Tüm babalarımızın Babalar Günü kutlu olsun' }],
+    ['mil-nev-1', 'Nevruz — Editoryal', 'mil', 'ig', 'editorial', 'zumrut', 'nevruz', { tag: '21 Mart', title: 'Nevruz Bayramınız Kutlu Olsun', sub: 'Baharın, bereketin ve yeniden doğuşun bayramı', unit: 'Kurumsal İletişim' }],
+    ['mil-nev-2', 'Nevruz — Ateş Sembolü', 'mil', 'kare', 'icon', 'bordo', '', { icon: 'flame', ic2: '#f7c948', date: '21 Mart', title: 'Nevruz', sub: 'Baharın müjdecisi, kardeşliğin sofrası' }],
+    ['mil-dep-1', '6 Şubat — Depremde Kaybettiklerimiz', 'mil', 'ig', 'anma', 'gece', 'mum', { tag: '6 Şubat', title: 'Unutmadık, Unutmayacağız', sub: 'Depremlerde hayatını kaybeden canlarımızı rahmetle anıyoruz.' }],
+    ['mil-may-1', '1 Mayıs — Emek ve Dayanışma', 'mil', 'ig', 'bauhaus', 'bordo', '', { tag: '1 Mayıs', title: 'Emek ve Dayanışma Günü', sub: 'Alın terinin ve emeğin değer bulduğu nice yıllara' }],
+    ['mil-ogr-2', '24 Kasım — Öğretmenler Günü (Takvim)', 'mil', 'ig', 'calendar', 'tas', '', { day: '24', month: 'Kasım', tag: 'Öğretmenler Günü', title: 'Bilgiyle Yol Gösterenlere', sub: 'Başöğretmen Atatürk başta olmak üzere tüm öğretmenlerimizi saygıyla anıyoruz.' }],
+    ['mil-ogr-3', '24 Kasım — Öğretmenler Günü (Kitap)', 'mil', 'story', 'icon', 'lacivert', '', { icon: 'book', big: true, date: '24 Kasım', title: 'Öğretmenler Günü Kutlu Olsun', sub: 'Bir harf öğretenin emeği ödenmez.' }],
+    ['mil-29-3', '29 Ekim — Ay Yıldız', 'mil', 'story', 'icon', 'bordo', '', { icon: 'ayyildiz', ic: '#ffffff', big: true, date: '29 Ekim 1923', title: 'Cumhuriyet Bayramımız Kutlu Olsun', sub: 'Cumhuriyetimizin 104. yılında Gazi Mustafa Kemal Atatürk ve silah arkadaşlarını minnetle anıyoruz.' }],
+    ['mil-29-4', '29 Ekim — Kutlama', 'mil', 'ig', 'burst', 'bordo', '', { tag: 'Cumhuriyetimizin 104. Yılı', title: 'Cumhuriyet Bayramı', date: '29 Ekim', sub: 'Nice yüz yıllara!', seed: 29 }],
+    ['mil-23-2', '23 Nisan — Kutlama', 'mil', 'kare', 'burst', 'lacivert', '', { tag: '23 Nisan', title: 'Ulusal Egemenlik ve Çocuk Bayramı', date: 'Kutlu olsun', seed: 23 }],
+    ['mil-19-2', '19 Mayıs — Takvim', 'mil', 'ig', 'calendar', 'lacivert', '', { day: '19', month: 'Mayıs', tag: 'Atatürk’ü Anma, Gençlik ve Spor Bayramı', title: 'Gençliğe Hitabe’nin Işığında', sub: 'Bayramımız kutlu olsun' }],
+    ['mil-30-2', '30 Ağustos — Takvim', 'mil', 'kare', 'calendar', 'gece', '', { day: '30', month: 'Ağustos', tag: 'Zafer Bayramı', title: 'Büyük Zafer’in 105. Yılı', sub: '' }],
+    ['mil-18-2', '18 Mart — Takvim', 'mil', 'story', 'calendar', 'bordo', '', { day: '18', month: 'Mart', tag: 'Çanakkale Zaferi ve Şehitleri Anma Günü', title: 'Çanakkale Geçilmez', sub: 'Zaferin 112. yıl dönümünde aziz şehitlerimizi rahmet ve minnetle anıyoruz.' }],
+    ['mil-10-2', '10 Kasım — Mum', 'mil', 'kare', 'anma', 'gece', 'mum', { tag: '10 Kasım · 09.05', title: 'Özlemle Anıyoruz', sub: 'Gazi Mustafa Kemal Atatürk’ü ebediyete intikalinin yıl dönümünde saygıyla anıyoruz.' }],
+    ['dun-anadil-1', '21 Şubat — Anadili Günü (Minimal)', 'dun', 'ig', 'minimal', 'beyaz', 'elyazma', { num: '21.02', tag: 'Uluslararası Anadili Günü', title: 'Her Dil Bir Dünya', sub: 'Türkçe · Kurmancî · Zazakî · Arapça · Süryanice — Mardin’in dilleri ortak hazinemiz.', unit: 'Yaşayan Diller Enstitüsü' }],
+    ['dun-anadil-2', '21 Şubat — Anadili Günü (Takvim)', 'dun', 'kare', 'calendar', 'bordo', '', { day: '21', month: 'Şubat', tag: 'Uluslararası Anadili Günü', title: 'Dilimiz, Hafızamız', sub: '' }],
+    ['dun-kadbil-1', '11 Şubat — Bilimde Kadınlar', 'dun', 'ig', 'arch', 'lacivert', 'lab', { tag: '11 Şubat', title: 'Bilimde Kadınlar ve Kız Çocukları Günü', sub: 'Bilimin geleceği, fırsat eşitliğiyle güçlenir.' }],
+    ['dun-rad-1', '13 Şubat — Dünya Radyo Günü', 'dun', 'kare', 'icon', 'bordo', '', { icon: 'radio', date: '13 Şubat', title: 'Dünya Radyo Günü', sub: 'Sesini dinle, frekansını paylaş.' }],
+    ['dun-kan-1', '4 Şubat — Dünya Kanser Günü', 'dun', 'ig', 'icon', 'beyaz', '', { icon: 'ribbon', date: '4 Şubat', title: 'Dünya Kanser Günü', sub: 'Erken tanı hayat kurtarır. Taramalarınızı ihmal etmeyin.' }],
+    ['dun-pi-1', '14 Mart — Pi ve Matematik Günü', 'dun', 'kare', 'icon', 'lacivert', '', { icon: 'pi', date: '14 Mart', title: 'Uluslararası Matematik Günü', sub: 'π ≈ 3,14159… Sonsuza uzanan bir merak.' }],
+    ['dun-su-1', '22 Mart — Dünya Su Günü (Damla)', 'dun', 'ig', 'icon', 'lacivert', '', { icon: 'drop', ic: '#6cc3f0', ic2: '#ffffff', date: '22 Mart', title: 'Dünya Su Günü', sub: 'Her damla bir gelecek. Suyu koru, tasarruflu kullan.' }],
+    ['dun-su-2', '22 Mart — Dünya Su Günü (Fotoğraf)', 'dun', 'story', 'duotone', 'lacivert', 'su', { tag: '22 Mart Dünya Su Günü', title: 'Su Hayattır', sub: 'Gelecek nesillere temiz su bırakalım' }],
+    ['dun-siir-1', '21 Mart — Dünya Şiir Günü', 'dun', 'ig', 'quote', 'tas', 'elyazma', { title: 'Gelin tanış olalım, işi kolay kılalım; sevelim sevilelim, dünya kimseye kalmaz.', speaker: 'Yunus Emre', role: '21 Mart Dünya Şiir Günü' }],
+    ['dun-tiy-1', '27 Mart — Dünya Tiyatro Günü', 'dun', 'kare', 'duotone', 'bordo', 'tiyatro', { tag: '27 Mart', title: 'Dünya Tiyatro Günü', sub: 'Perde açılıyor; sahne sizin' }],
+    ['dun-otz-1', '2 Nisan — Otizm Farkındalık Günü', 'dun', 'ig', 'icon', 'lacivert', '', { icon: 'infinity', ic: '#7cc4ff', date: '2 Nisan', title: 'Dünya Otizm Farkındalık Günü', sub: 'Farklılıklarımızla birlikte, anlayarak ve kapsayarak.' }],
+    ['dun-sag-1', '7 Nisan — Dünya Sağlık Günü', 'dun', 'kare', 'icon', 'zumrut', '', { icon: 'pulse', ic: '#ffffff', ic2: '#0f4c45', date: '7 Nisan', title: 'Dünya Sağlık Günü', sub: 'Sağlıklı bir gelecek, bugünkü alışkanlıklarla başlar.' }],
+    ['dun-dun-1', '22 Nisan — Dünya Günü (Fotoğraf)', 'dun', 'ig', 'editorial', 'gece', 'dunya', { tag: '22 Nisan', title: 'Tek Bir Gezegenimiz Var', sub: 'Dünya Günü’nde doğayı korumak için harekete geç', unit: 'Sürdürülebilirlik Ofisi' }],
+    ['dun-dun-2', '22 Nisan — Dünya Günü (Küre)', 'dun', 'story', 'icon', 'zumrut', '', { icon: 'globe', big: true, date: '22 Nisan', title: 'Dünya Günü', sub: 'Geri dönüştür, tasarruf et, ağaç dik.' }],
+    ['dun-kit-1', '23 Nisan — Dünya Kitap Günü', 'dun', 'ig', 'icon', 'tas', '', { icon: 'book', date: '23 Nisan', title: 'Dünya Kitap ve Telif Hakları Günü', sub: 'Bir kitap, bin hayat. Kütüphanemiz sizi bekliyor.', unit: 'Kütüphane ve Dokümantasyon' }],
+    ['dun-kit-2', '23 Nisan — Kitap Kolajı', 'dun', 'ig', 'collage', 'beyaz', 'kutuphane', { tag: '23 Nisan Dünya Kitap Günü', title: 'Sayfalar Arasında Bir Dünya', sub: 'Okumak, düşünmenin en güzel yolu', more: ['kitap', 'elyazma'], unit: 'Kütüphane ve Dokümantasyon' }],
+    ['dun-bas-1', '3 Mayıs — Basın Özgürlüğü Günü', 'dun', 'kare', 'icon', 'gece', '', { icon: 'nib', date: '3 Mayıs', title: 'Dünya Basın Özgürlüğü Günü', sub: 'Doğru bilgi, özgür toplum' }],
+    ['dun-avr-1', '9 Mayıs — Avrupa Günü', 'dun', 'ig', 'bauhaus', 'lacivert', '', { tag: '9 Mayıs Avrupa Günü', title: 'Erasmus+ ile Sınırları Aş', sub: 'Değişim programlarımızla Avrupa’da okuma fırsatı', unit: 'Uluslararası İlişkiler Ofisi' }],
+    ['dun-kul-1', '21 Mayıs — Kültürel Çeşitlilik Günü', 'dun', 'kare', 'collage', 'tas', 'mardin', { tag: '21 Mayıs', title: 'Kültürel Çeşitlilik Günü', sub: 'Farklılıklarımız zenginliğimiz', more: ['cami', 'muze'] }],
+    ['dun-muz-1', '21 Haziran — Dünya Müzik Günü (Ud)', 'dun', 'ig', 'editorial', 'gece', 'ud', { tag: '21 Haziran', title: 'Dünya Müzik Günü', sub: 'Mezopotamya’nın ezgileri kampüste', unit: 'Türk Müziği Bölümü' }],
+    ['dun-muz-2', '21 Haziran — Dünya Müzik Günü (Nota)', 'dun', 'kare', 'icon', 'bordo', '', { icon: 'note', date: '21 Haziran', title: 'Dünya Müzik Günü', sub: 'Müziğin evrensel dilinde buluşalım' }],
+    ['dun-gen-1', '12 Ağustos — Gençlik Günü', 'dun', 'story', 'bauhaus', 'zumrut', '', { tag: '12 Ağustos', title: 'Uluslararası Gençlik Günü', sub: 'Geleceği gençler yazar' }],
+    ['dun-oku-1', '8 Eylül — Okuryazarlık Günü', 'dun', 'ig', 'calendar', 'zumrut', '', { day: '8', month: 'Eylül', tag: 'Dünya Okuryazarlık Günü', title: 'Okumak Özgürleştirir', sub: 'Herkes için nitelikli eğitim ve okuma kültürü' }],
+    ['dun-bar-1', '21 Eylül — Dünya Barış Günü', 'dun', 'ig', 'icon', 'beyaz', '', { icon: 'olive', ic: '#5c7a3a', ic2: '#8f1860', date: '21 Eylül', title: 'Dünya Barış Günü', sub: 'Yurtta sulh, cihanda sulh.' }],
+    ['dun-tur-1', '27 Eylül — Dünya Turizm Günü', 'dun', 'story', 'editorial', 'lacivert', 'ova', { tag: '27 Eylül Dünya Turizm Günü', title: 'Mardin’i Keşfet', sub: 'Taşın, tarihin ve ovanın şehri', font: 'Playfair Display' }],
+    ['dun-hay-1', '4 Ekim — Hayvanları Koruma Günü (Fotoğraf)', 'dun', 'kare', 'split', 'zumrut', 'hayvan', { tag: '4 Ekim', title: 'Hayvanları Koruma Günü', sub: 'Onlar da bu dünyanın sakini. Kampüsteki dostlarımızı koruyalım.' }],
+    ['dun-hay-2', '4 Ekim — Hayvanları Koruma Günü (Pati)', 'dun', 'ig', 'icon', 'tas', '', { icon: 'paw', date: '4 Ekim', title: 'Hayvanları Koruma Günü', sub: 'Bir kap su, bir avuç mama, bir dünya sevgi.' }],
+    ['dun-ruh-1', '10 Ekim — Ruh Sağlığı Günü', 'dun', 'ig', 'icon', 'zumrut', '', { icon: 'care', ic: '#f4b6c8', ic2: '#ffffff', date: '10 Ekim', title: 'Dünya Ruh Sağlığı Günü', sub: 'Kendine iyi bak, yardım istemek güçtür. Psikolojik danışmanlık birimimiz yanınızda.', unit: 'Psikolojik Danışmanlık Birimi' }],
+    ['dun-gid-1', '16 Ekim — Dünya Gıda Günü', 'dun', 'ig', 'editorial', 'zumrut', 'gida', { tag: '16 Ekim', title: 'Dünya Gıda Günü', sub: 'İsrafı önle, bereketi paylaş', unit: 'Ziraat Fakültesi' }],
+    ['dun-gid-2', '16 Ekim — Buğday Başağı', 'dun', 'kare', 'icon', 'tas', '', { icon: 'wheat', ic: '#b8860b', date: '16 Ekim', title: 'Ekmeğini İsraf Etme', sub: 'Dünya Gıda Günü' }],
+    ['dun-diy-1', '14 Kasım — Dünya Diyabet Günü', 'dun', 'kare', 'icon', 'beyaz', '', { icon: 'ring', ic: '#2f7de1', date: '14 Kasım', title: 'Dünya Diyabet Günü', sub: 'Düzenli hareket, dengeli beslenme, erken tanı.' }],
+    ['dun-coc-1', '20 Kasım — Dünya Çocuk Hakları Günü', 'dun', 'ig', 'icon', 'bordo', '', { icon: 'balloon', ic: '#f7c948', ic2: '#ffffff', date: '20 Kasım', title: 'Dünya Çocuk Hakları Günü', sub: 'Her çocuk güvenle büyümeyi, oynamayı ve öğrenmeyi hak eder.' }],
+    ['dun-kad-1', '25 Kasım — Kadına Şiddete Karşı', 'dun', 'ig', 'icon', 'gece', '', { icon: 'ribbon', ic: '#f08a24', big: true, date: '25 Kasım', title: 'Kadına Yönelik Şiddete Karşı Uluslararası Mücadele Günü', sub: 'Sessiz kalma. Şiddetin her türlüsüne karşıyız.' }],
+    ['dun-eng-1', '3 Aralık — Engelliler Günü', 'dun', 'ig', 'icon', 'lacivert', '', { icon: 'care', ic: '#f7c948', ic2: '#ffffff', date: '3 Aralık', title: 'Dünya Engelliler Günü', sub: 'Engelsiz bir kampüs, engelsiz bir gelecek.', unit: 'Engelsiz Üniversite Birimi' }],
+    ['dun-gon-1', '5 Aralık — Dünya Gönüllüler Günü', 'dun', 'kare', 'burst', 'zumrut', '', { tag: '5 Aralık', title: 'Dünya Gönüllüler Günü', date: 'Teşekkürler', sub: 'Zamanını ve emeğini paylaşan tüm gönüllülerimize', seed: 5 }],
+    ['dun-ih-1', '10 Aralık — İnsan Hakları Günü', 'dun', 'ig', 'icon', 'lacivert', '', { icon: 'scales', ic: '#e7c66a', date: '10 Aralık', title: 'İnsan Hakları Günü', sub: 'Onur ve haklar bakımından herkes eşit doğar.' }],
+    ['dun-arp-1', '18 Aralık — Dünya Arapça Günü', 'dun', 'ig', 'elegant', 'tas', 'elyazma', { tag: '18 Aralık', title: 'Dünya Arapça Günü', sub: 'اليوم العالمي للغة العربية' }],
+    ['dun-gun-1', 'Dünya Günü — Güneş', 'dun', 'kare', 'icon', 'bordo', '', { icon: 'sun', ic: '#f7c948', date: '20 Haziran', title: 'Yaz Gündönümü', sub: 'Yılın en uzun gününde güneş kampüste' }],
+    ['gun-hic-1', 'Hicri Yılbaşı', 'gun', 'ig', 'kandil', 'lacivert', '', { tag: 'Hicri Yeni Yıl', title: 'Hicri Yılbaşınız Mübarek Olsun', sub: 'Yeni yılın tüm insanlığa huzur ve barış getirmesini dileriz.' }],
+    ['gun-asr-1', 'Aşure Günü — Kutlama', 'gun', 'kare', 'burst', 'tas', '', { tag: 'Bereket ve Paylaşma', title: 'Aşure Günü', date: 'Hayırlı olsun', sub: 'Komşuluğun, paylaşmanın ve dayanışmanın tatlı günü', seed: 8 }],
+    ['gun-yil-2', 'Yeni Yıl — Kutlama', 'gun', 'ig', 'burst', 'gece', '', { tag: 'Mutlu Yıllar', title: 'Yeni Yılınız Kutlu Olsun', date: '1 Ocak', sub: 'Sağlık, huzur ve başarı dolu bir yıl dileriz.', seed: 101 }]
   ];
   const kid = s => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0; h2 = Math.imul(h2 ^ s.charCodeAt(i), 2246822519) >>> 0; } return 'k' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0'); };
   const FONTS = ['Montserrat', 'Playfair Display', 'Oswald', 'Cinzel', 'Cormorant Garamond', 'Great Vibes', 'Anton'];
