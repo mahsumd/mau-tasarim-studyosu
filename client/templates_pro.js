@@ -226,7 +226,7 @@
     let y = b.text(c.title, { x: m + 16, y: b.h * 0.42, w: W - 32, size: b.fmt === 'story' ? 50 : 42, weight: '800', font: 'Montserrat', align: 'center', lh: 1.05, maxH: b.h * 0.3, vc: true, name: 'Başlık' });
     if (c.sub) y = b.text(c.sub, { x: m + 30, y: y + 10, w: W - 60, size: 12.5, align: 'center', color: b.p.mute, lh: 1.4, maxH: b.h * 0.12, name: 'Alt başlık' });
     const line = [c.date, c.time, c.place].filter(Boolean).join('  |  ');
-    if (line) { b.rect(b.w / 2 - 120, y + 18, 240, 30, b.p.ink, { rx: 15, name: 'Bilgi zemini' }); b.text(line, { x: b.w / 2 - 114, y: y + 25, w: 228, size: 10.5, weight: '700', color: b.p.deep, align: 'center', lines: 1, min: 7, name: 'Tarih, saat, yer' }); }
+    if (line) { mctx.font = '700 10.5px "Montserrat"'; const lw = Math.min(W - 20, mctx.measureText(line).width + 44); b.rect(b.w / 2 - lw / 2, y + 18, lw, 30, b.p.ink, { rx: 15, name: 'Bilgi zemini' }); b.text(line, { x: b.w / 2 - lw / 2 + 10, y: y + 25.5, w: lw - 20, size: 10.5, weight: '700', color: b.p.deep, align: 'center', lines: 1, min: 7, name: 'Tarih, saat, yer' }); }
     b.foot({ color: b.p.ink, align: 'center', line: false, y: b.h - m - 18 });
   };
   // 8) Alıntı / söz
@@ -329,7 +329,7 @@
     b.photo(img, b.w * 0.42, 0, b.w * 0.58, b.h, { name: 'Fotoğraf' });
     b.rect(0, 0, b.w * 0.62, b.h, null, { grad: [b.p.bg, b.p.bg, 0], ga: 1, gb: 0, name: 'Geçiş', lock: true }); b.rect(0, 0, b.w * 0.46, b.h, b.p.bg, { name: 'Renk alanı', lock: true });
     b.rect(18, 18, 60, 18, b.p.acc, { rx: 4, name: 'Rozet' }); b.text(c.tag || 'CANLI', { x: 18, y: 21, w: 60, size: 9, weight: '800', align: 'center', color: b.p.deep, lines: 1, name: 'Rozet metni' });
-    b.text(c.title, { x: 18, y: 48, w: b.w * 0.5, size: 40, weight: '700', font: 'Anton', upper: true, lh: 0.98, maxH: b.h - 90, name: 'Başlık' });
+    b.text(c.title, { x: 18, y: 48, w: b.w * 0.5, size: 40, weight: '400', font: 'Anton', upper: true, lh: 1.08, maxH: b.h - 90, name: 'Başlık' });
     if (c.speaker) b.text(c.speaker, { x: 18, y: b.h - 34, w: b.w * 0.48, size: 10, weight: '700', color: b.p.acc, lines: 1, min: 6, name: 'Konuşmacı' });
   };
   // 16) Duyuru: büyük tarih rozeti, başlık, metin
@@ -369,6 +369,168 @@
     const line = [c.date, c.place].filter(Boolean).join('  ·  '); if (line) b.text(line, { x: 20, y: y + 6, w: b.w * 0.5, size: 8.5, weight: '600', color: b.p.mute, lines: 1, min: 6, name: 'Tarih ve yer' });
   };
 
+  /* ölçülü bilgi hapı: metne göre genişler */
+  function pill(b, txt, cx, y, maxW) { mctx.font = '700 10.5px "Montserrat"'; const lw = Math.min(maxW, mctx.measureText(txt).width + 44); b.rect(cx - lw / 2, y, lw, 30, b.p.acc, { rx: 15, name: 'Bilgi zemini' }); b.text(txt, { x: cx - lw / 2 + 10, y: y + 7.5, w: lw - 20, size: 10.5, weight: '700', align: 'center', color: light(b.p.acc) ? b.p.deep : '#ffffff', lines: 1, min: 7, name: 'Bilgi' }); return y + 30; }
+  // 19) Mardin kemeri: sivri kemer biçimli fotoğraf penceresi
+  const archPath = (x0, ys, aw, yb) => { const R = aw * 0.86, top = ys - Math.sqrt(R * R - (R - aw / 2) ** 2); return { d: `M${x0.toFixed(1)},${yb.toFixed(1)} L${x0.toFixed(1)},${ys.toFixed(1)} A${R.toFixed(1)},${R.toFixed(1)} 0 0 1 ${(x0 + aw / 2).toFixed(1)},${top.toFixed(1)} A${R.toFixed(1)},${R.toFixed(1)} 0 0 1 ${(x0 + aw).toFixed(1)},${ys.toFixed(1)} L${(x0 + aw).toFixed(1)},${yb.toFixed(1)} Z`, top }; };
+  L.arch = (b, c, img) => {
+    const m = M(b), W = b.w - m * 2, land = b.w / b.h > 1.2; b.bg = b.p.bg;
+    const aw = land ? b.w * 0.34 : W * 0.78, ax = land ? b.w - m - aw : (b.w - aw) / 2, ys = land ? b.h * 0.42 : m + aw * 0.62, yb = land ? b.h - m : ys + (b.fmt === 'story' ? b.h * 0.3 : b.fmt === 'kare' ? b.h * 0.2 : b.h * 0.26);
+    const a = archPath(ax, ys, aw, yb);
+    b.photo(img, ax, a.top, aw, yb - a.top, { name: 'Kemer fotoğrafı' });
+    b.svg(0, 0, b.w, b.h, `<path fill-rule="evenodd" fill="${b.p.bg}" d="M0,0 H${b.w} V${b.h} H0 Z ${a.d}"/>`, 'Kemer maskesi', { lock: true });
+    b.pattern(0, 0, b.w, b.h, b.p.acc, { s: Math.round(b.w / 9), op: 0.07 });
+    b.svg(0, 0, b.w, b.h, `<path fill="none" stroke="${b.p.acc}" stroke-width="1.4" d="${a.d}"/>`, 'Kemer çizgisi', { lock: true });
+    const x = land ? m : m, tw = land ? b.w - aw - m * 3 : W; let y = land ? m + 6 : yb + 22; const g0 = b.mark();
+    b.text(c.tag, { x, y, w: tw, size: 9.5, weight: '700', ls: 2.6, upper: true, color: b.p.acc, align: land ? 'left' : 'center', name: 'Etiket' });
+    y = b.text(c.title, { x, y: y + 20, w: tw, size: land ? 28 : b.fmt === 'story' ? 40 : 34, weight: '700', font: 'Playfair Display', align: land ? 'left' : 'center', lh: 1.08, maxH: land ? b.h * 0.45 : b.h * 0.2, name: 'Başlık' });
+    if (c.sub) y = b.text(c.sub, { x, y: y + 8, w: tw, size: land ? 10 : 12, color: b.p.mute, align: land ? 'left' : 'center', lh: 1.4, maxH: b.h * 0.12, name: 'Alt başlık' });
+    const line = [c.date, c.time, c.place].filter(Boolean).join('  ·  ');
+    if (line) b.text(line, { x, y: y + 12, w: tw, size: land ? 9.5 : 11, weight: '600', align: land ? 'left' : 'center', lh: 1.4, maxH: 40, name: 'Tarih, saat, yer' });
+    if (!land) b.center(g0, yb + 14, b.h - m - 30, 0.4);
+    b.foot({ color: b.p.mute, align: land ? 'left' : 'center', line: false, w: land ? tw : W });
+  };
+  // 20) Büyük rakam: başarı, istatistik
+  L.stat = (b, c, img) => {
+    const m = M(b), W = b.w - m * 2, land = b.w / b.h > 1.2;
+    b.rect(0, 0, b.w, b.h, null, { grad: [b.p.bg, b.p.deep, 110], name: 'Zemin', lock: true });
+    if (land) {
+      b.pattern(0, 0, b.w * 0.5, b.h, b.p.acc, { s: 34, op: 0.08 });
+      b.text(c.num, { x: m, y: b.h / 2 - 6, w: b.w * 0.46 - m, size: b.h * 0.4, weight: '400', font: 'Anton', color: b.p.acc, lh: 1.08, lines: 1, vc: true, name: 'Büyük rakam' });
+      const x = b.w * 0.52, tw = b.w - x - m, g0 = b.mark();
+      b.text(c.tag, { x, y: 0, w: tw, size: 7.5, weight: '700', ls: 2, upper: true, color: b.p.acc, name: 'Etiket' });
+      let y = b.text(c.title, { x, y: 16, w: tw, size: 20, weight: '800', lh: 1.1, maxH: b.h * 0.34, name: 'Başlık' });
+      if (c.sub) b.text(c.sub, { x, y: y + 6, w: tw, size: 9, color: b.p.mute, lh: 1.4, maxH: b.h * 0.26, name: 'Açıklama' });
+      b.center(g0, m, b.h - m - 20, 0.5);
+      b.foot({ y: b.h - 18, x: m, w: W, size: 6.5, color: b.p.mute, line: false }); return;
+    }
+    const top = img ? b.h * 0.62 : b.h;
+    if (img) { b.photo(img, 0, b.h * 0.62, b.w, b.h * 0.38, { name: 'Fotoğraf' }); b.rect(0, b.h * 0.62, b.w, b.h * 0.38, null, { grad: [0, 0, 90, [0, b.p.deep, 1], [0.6, b.p.deep, 0.35], [1, b.p.deep, 0.1]], name: 'Geçiş', lock: true }); }
+    const g0 = b.mark();
+    b.text(c.tag, { x: m, y: m, w: W, size: 10, weight: '700', ls: 2.6, upper: true, color: b.p.acc, name: 'Etiket' });
+    let y = b.text(c.num, { x: m - 3, y: m + 46, w: W, size: b.fmt === 'story' ? 180 : 140, weight: '400', font: 'Anton', color: b.p.acc, lh: 1.08, lines: 1, name: 'Büyük rakam' });
+    y = b.text(c.title, { x: m, y: y + 2, w: W * 0.9, size: 30, weight: '800', lh: 1.08, maxH: b.h * 0.2, name: 'Başlık' });
+    if (c.sub) y = b.text(c.sub, { x: m, y: y + 10, w: W * 0.85, size: 12.5, color: b.p.mute, lh: 1.45, maxH: b.h * 0.12, name: 'Açıklama' });
+    if (c.items) { const n = c.items.length, gw = (W - (n - 1) * 10) / n, by = y + 22; c.items.forEach(([k, v], i) => { const bx = m + i * (gw + 10); b.rect(bx, by, gw, 62, b.p.ink, { rx: 10, op: 0.08, name: 'Kutu' }); b.text(k, { x: bx + 10, y: by + 8, w: gw - 20, size: 24, weight: '400', font: 'Anton', color: b.p.ink, lh: 1.08, lines: 1, name: 'Rakam' }); b.text(v, { x: bx + 10, y: by + 40, w: gw - 20, size: 9, weight: '600', color: b.p.mute, lines: 1, min: 6, name: 'Açıklama' }); }); }
+    b.center(g0, m, (img ? top - 16 : b.h - m - 30), img ? 0.5 : 0.42);
+    b.foot({ color: b.p.mute, unit: c.unit });
+  };
+  // 21) Geri sayım
+  L.countdown = (b, c, img) => {
+    const m = M(b), W = b.w - m * 2;
+    if (img) { b.photo(img, 0, 0, b.w, b.h, { name: 'Fotoğraf' }); b.rect(0, 0, b.w, b.h, b.p.deep, { op: 0.84, name: 'Örtü', lock: true }); } else b.rect(0, 0, b.w, b.h, null, { grad: [b.p.bg, b.p.deep, 90], name: 'Zemin', lock: true });
+    const r = Math.min(b.w * 0.3, b.h * 0.19), cx = b.w / 2, cy = b.h * 0.42; const g0 = b.mark();
+    b.circle(cx, cy, r + 14, null, { stroke: b.p.acc, sw: 0.8, op: 0.5, name: 'Dış halka' }); b.circle(cx, cy, r, null, { stroke: b.p.acc, sw: 3, name: 'Halka' });
+    b.text(c.tag || 'SON', { x: m, y: cy - r - 46, w: W, size: 11, weight: '700', ls: 3, upper: true, align: 'center', color: b.p.acc, name: 'Etiket' });
+    b.text(c.num, { x: cx - r, y: cy - r * 0.12, w: r * 2, size: r * 1.15, weight: '700', font: 'Oswald', align: 'center', lh: 1, vc: true, lines: 1, name: 'Sayı' });
+    b.text(c.unitw || 'GÜN', { x: cx - r, y: cy + r * 0.42, w: r * 2, size: 14, weight: '700', ls: 4, align: 'center', color: b.p.acc, lines: 1, name: 'Birim' });
+    let y = b.text(c.title, { x: m, y: cy + r + 30, w: W, size: b.fmt === 'kare' ? 26 : 30, weight: '800', align: 'center', lh: 1.08, maxH: b.h * 0.16, name: 'Başlık' });
+    const line = [c.date, c.place].filter(Boolean).join('  ·  ');
+    if (line) pill(b, line, cx, y + 16, W);
+    b.center(g0, m, b.h - m - 34, b.fmt === 'story' ? 0.44 : 0.5);
+    b.foot({ color: b.p.mute, align: 'center', line: false });
+  };
+  // 22) Program akışı
+  L.agenda = (b, c) => {
+    const m = M(b), W = b.w - m * 2; b.bg = b.p.bg; const hb = b.h * 0.27;
+    b.rect(0, 0, b.w, hb, b.p.deep, { name: 'Üst bant' }); b.pattern(0, 0, b.w, hb, b.p.acc, { s: 40, op: 0.1 });
+    const hc = light(b.p.deep) ? b.p.ink : '#ffffff';
+    b.text(c.tag || 'PROGRAM', { x: m, y: m * 0.8, w: W, size: 9.5, weight: '700', ls: 2.6, upper: true, color: b.p.acc, name: 'Etiket' });
+    let y = b.text(c.title, { x: m, y: m * 0.8 + 20, w: W, size: 28, weight: '800', lh: 1.08, color: hc, maxH: hb - m * 0.8 - 46, name: 'Başlık' });
+    b.text([c.date, c.place].filter(Boolean).join('  ·  '), { x: m, y: Math.min(y + 8, hb - 24), w: W, size: 10.5, weight: '600', color: hc, op: 0.85, lines: 1, min: 7, name: 'Tarih ve yer' });
+    const items = (c.items || []).slice(0, 7), top = hb + m * 0.7, bot = b.h - m - 34, rh = Math.min(58, (bot - top) / items.length);
+    items.forEach(([t, s, d], i) => {
+      const ry = top + i * rh;
+      if (i) b.rect(m, ry - 1, W, 0.8, b.p.mute, { op: 0.3, name: 'Ayırıcı' });
+      b.text(t, { x: m, y: ry + rh * 0.18, w: 74, size: Math.min(18, rh * 0.36), weight: '700', font: 'Oswald', color: b.p.acc, lines: 1, name: 'Saat' });
+      const e = b.text(s, { x: m + 86, y: ry + rh * (d ? 0.14 : 0.2), w: W - 86, size: Math.min(13.5, rh * 0.28), weight: '700', lh: 1.2, lines: d ? 1 : 2, name: 'Oturum' });
+      if (d) b.text(d, { x: m + 86, y: e + 2, w: W - 86, size: Math.min(10.5, rh * 0.21), color: b.p.mute, lines: 1, min: 6, name: 'Ayrıntı' });
+    });
+    b.foot({ color: b.p.mute, unit: c.unit });
+  };
+  // 23) Panel: üç konuşmacı
+  L.panel = (b, c, img, imgOf) => {
+    const m = M(b), W = b.w - m * 2;
+    b.rect(0, 0, b.w, b.h, null, { grad: [b.p.bg, b.p.deep, 135], name: 'Zemin', lock: true });
+    b.pattern(0, 0, b.w, b.h * 0.4, b.p.acc, { s: 44, op: 0.08 });
+    const g0 = b.mark();
+    b.text(c.tag || 'PANEL', { x: m, y: m, w: W, size: 10, weight: '700', ls: 2.8, upper: true, color: b.p.acc, align: 'center', name: 'Etiket' });
+    let y = b.text(c.title, { x: m, y: m + 22, w: W, size: 32, weight: '700', font: 'Playfair Display', align: 'center', lh: 1.08, maxH: b.h * 0.22, name: 'Başlık' });
+    const ps = (c.people || []).slice(0, 3), n = ps.length, cw = W / n, r = Math.min(cw * 0.36, 52), py = y + 26;
+    let lowest = py;
+    ps.forEach(([k, nm, rl], i) => {
+      const cx = m + cw * i + cw / 2;
+      b.circle(cx, py + r, r + 5, null, { stroke: b.p.acc, sw: 1.4, name: 'Halka' });
+      b.photo(imgOf(k), cx - r, py, r * 2, r * 2, { shape: 'circle', name: 'Konuşmacı ' + (i + 1) });
+      const e = b.text(nm, { x: cx - cw / 2 + 4, y: py + r * 2 + 14, w: cw - 8, size: 12, weight: '700', align: 'center', lh: 1.2, maxH: 32, name: 'Ad ' + (i + 1) });
+      lowest = Math.max(lowest, b.text(rl, { x: cx - cw / 2 + 4, y: e + 2, w: cw - 8, size: 9, color: b.p.mute, align: 'center', lh: 1.25, maxH: 24, name: 'Unvan ' + (i + 1) }));
+    });
+    if (c.mod) lowest = b.text('Moderatör: ' + c.mod, { x: m, y: lowest + 14, w: W, size: 10.5, italic: true, font: 'Cormorant Garamond', weight: '500', align: 'center', color: b.p.mute, lines: 1, min: 7, name: 'Moderatör' });
+    const line = [c.date, c.time, c.place].filter(Boolean).join('  ·  ');
+    if (line) pill(b, line, b.w / 2, lowest + 16, W);
+    b.center(g0, m, b.h - m - 30, 0.45);
+    b.foot({ color: b.p.mute, align: 'center', line: false });
+  };
+  // 24) Modern geometrik (öğrenci toplulukları, şenlik)
+  L.bauhaus = (b, c) => {
+    const m = M(b), W = b.w - m * 2; b.bg = b.p.bg; const s = Math.min(b.w, b.h);
+    b.circle(b.w * 0.82, b.h * 0.2, s * 0.32, b.p.acc, { name: 'Daire' });
+    b.svg(0, b.h * 0.16, s * 0.5, s * 0.5, `<path d="M0,0 A${s * 0.5},${s * 0.5} 0 0 1 ${s * 0.5},${s * 0.5} L0,${s * 0.5} Z" fill="${b.p.soft}"/>`, 'Çeyrek daire');
+    b.rect(b.w * 0.5, b.h * 0.34, s * 0.2, s * 0.2, b.p.ink, { op: 0.9, name: 'Kare' });
+    b.svg(b.w * 0.2, b.h * 0.04, s * 0.18, s * 0.18, `<polygon points="0,${s * 0.18} ${s * 0.09},0 ${s * 0.18},${s * 0.18}" fill="${b.p.deep}"/>`, 'Üçgen');
+    const y0 = b.h * 0.56, g0 = b.mark();
+    const tg = String(c.tag || '').toLocaleUpperCase('tr-TR');
+    if (tg) { mctx.font = '800 10px "Montserrat"'; const tw = Math.min(W, mctx.measureText(tg).width + tg.length * 1.8 + 24); b.rect(m, y0, tw, 22, b.p.acc, { rx: 11, name: 'Etiket zemini' }); b.text(tg, { x: m, y: y0 + 5.5, w: tw, size: 10, weight: '800', ls: 1.8, align: 'center', color: light(b.p.acc) ? b.p.deep : '#ffffff', lines: 1, min: 6, name: 'Etiket' }); }
+    let y = b.text(c.title, { x: m, y: y0 + 34, w: W, size: b.fmt === 'story' ? 58 : 50, weight: '800', lh: 0.98, ls: -1, maxH: b.h * 0.24, name: 'Başlık' });
+    if (c.sub) y = b.text(c.sub, { x: m, y: y + 10, w: W * 0.9, size: 13, color: b.p.mute, lh: 1.4, maxH: b.h * 0.1, name: 'Alt başlık' });
+    meta(b, c, m, y + 14, W);
+    b.center(g0, b.h * 0.46, b.h - m - 36, 1);
+    b.foot({ color: b.p.mute, unit: c.unit });
+  };
+  // 25) Kolaj: bir büyük, iki küçük fotoğraf
+  L.collage = (b, c, img, imgOf) => {
+    const m = M(b) * 0.6, g = 6, land = b.w / b.h > 1.2; b.bg = b.p.bg;
+    const more = (c.more || []).map(imgOf); const gh = land ? b.h - m * 2 : b.h * 0.58;
+    if (land) { const w1 = b.w * 0.42; b.photo(img, m, m, w1, gh, { name: 'Fotoğraf 1', shape: 'rounded' }); b.photo(more[0], m + w1 + g, m, b.w * 0.2, (gh - g) / 2, { name: 'Fotoğraf 2', shape: 'rounded' }); b.photo(more[1], m + w1 + g, m + (gh + g) / 2, b.w * 0.2, (gh - g) / 2, { name: 'Fotoğraf 3', shape: 'rounded' }); }
+    else { const w1 = (b.w - m * 2 - g) * 0.6, w2 = b.w - m * 2 - g - w1; b.photo(img, m, m, w1, gh, { name: 'Fotoğraf 1', shape: 'rounded' }); b.photo(more[0], m + w1 + g, m, w2, (gh - g) / 2, { name: 'Fotoğraf 2', shape: 'rounded' }); b.photo(more[1], m + w1 + g, m + (gh + g) / 2, w2, (gh - g) / 2, { name: 'Fotoğraf 3', shape: 'rounded' }); }
+    const x = land ? b.w * 0.66 + m : M(b), tw = land ? b.w - x - M(b) * 0.7 : b.w - M(b) * 2; let y = land ? M(b) : m + gh + 20; const g0 = b.mark();
+    b.text(c.tag, { x, y, w: tw, size: 9.5, weight: '700', ls: 2.4, upper: true, color: b.p.acc, name: 'Etiket' });
+    y = b.text(c.title, { x, y: y + 18, w: tw, size: land ? 22 : 32, weight: '800', lh: 1.06, maxH: land ? b.h * 0.5 : b.h * 0.16, name: 'Başlık' });
+    if (c.sub) b.text(c.sub, { x, y: y + 8, w: tw, size: land ? 9.5 : 12, color: b.p.mute, lh: 1.4, maxH: land ? b.h * 0.3 : b.h * 0.1, name: 'Alt başlık' });
+    if (!land) b.center(g0, m + gh + 14, b.h - M(b) - 30, 0.4);
+    b.foot({ color: b.p.mute, x, w: tw, line: !land, unit: land ? '' : c.unit, size: land ? 6.5 : 8.6 });
+  };
+  // 26) Kontrol listesi (başvuru, ilan)
+  L.checklist = (b, c, img) => {
+    const m = M(b), W = b.w - m * 2; b.bg = b.p.bg;
+    if (img) { b.photo(img, 0, 0, b.w, b.h * 0.3, { name: 'Fotoğraf' }); b.rect(0, 0, b.w, b.h * 0.3, b.p.deep, { op: 0.35, name: 'Örtü', lock: true }); }
+    let y = img ? b.h * 0.3 + m * 0.8 : m; const g0 = b.mark();
+    b.text(c.tag, { x: m, y, w: W, size: 10, weight: '700', ls: 2.6, upper: true, color: b.p.acc, name: 'Etiket' });
+    y = b.text(c.title, { x: m, y: y + 20, w: W, size: 34, weight: '800', lh: 1.06, maxH: b.h * 0.2, name: 'Başlık' }) + 16;
+    (c.items || []).slice(0, 5).forEach((it, i) => {
+      b.circle(m + 11, y + 11, 11, b.p.acc, { name: 'Onay zemini' });
+      b.svg(m + 4, y + 4, 14, 14, `<path d="M2.5,7.5 L6,11 L12,3.5" fill="none" stroke="${light(b.p.acc) ? b.p.deep : '#ffffff'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`, 'Onay işareti');
+      y = Math.max(y + 24, b.text(it, { x: m + 34, y: y + 2, w: W - 34, size: 13.5, weight: '600', lh: 1.32, maxH: 40, name: 'Madde ' + (i + 1) })) + 12;
+    });
+    if (c.date) { b.rect(m, y + 4, W, 44, b.p.soft, { rx: 10, name: 'Son tarih kutusu' }); b.text((c.dlabel || 'Son başvuru') + ':  ' + c.date, { x: m + 14, y: y + 17, w: W - 28, size: 13, weight: '700', color: b.p.ink, lines: 1, min: 7, name: 'Son tarih' }); if (c.place) b.text(c.place, { x: m, y: y + 56, w: W, size: 11, weight: '600', color: b.p.acc, lines: 1, min: 7, name: 'Bağlantı' }); }
+    b.center(g0, img ? b.h * 0.3 + m * 0.6 : m, b.h - m - 34, 0.38);
+    b.foot({ color: b.p.mute, unit: c.unit });
+  };
+  // 27) İsviçre minimal
+  L.minimal = (b, c, img) => {
+    const m = M(b), W = b.w - m * 2; b.bg = b.p.bg;
+    for (let i = 1; i < 4; i++) b.rect(m + W * i / 4, 0, 0.6, b.h, b.p.mute, { op: 0.16, name: 'Izgara', lock: true });
+    b.text(c.num || '01', { x: b.w - m - 90, y: m, w: 90, size: 11, weight: '700', align: 'right', color: b.p.acc, lines: 1, name: 'Numara' });
+    b.text(c.tag, { x: m, y: m, w: W * 0.6, size: 10, weight: '700', ls: 1.6, upper: true, color: b.p.ink, name: 'Etiket' });
+    let y = b.text(c.title, { x: m, y: b.h * 0.2, w: W * 0.92, size: b.fmt === 'story' ? 56 : 46, weight: '700', lh: 1.0, ls: -1.2, maxH: b.h * 0.34, name: 'Başlık' });
+    b.rect(m, y + 14, W * 0.25, 3, b.p.acc, { name: 'Vurgu' });
+    if (c.sub) y = b.text(c.sub, { x: m, y: y + 30, w: W * 0.5 - 8, size: 11.5, color: b.p.mute, lh: 1.45, maxH: b.h * 0.2, name: 'Açıklama' });
+    if (img) { const s = W * 0.5 - 4; b.photo(img, m + W * 0.5 + 4, b.h - m - 40 - s, s, s, { name: 'Fotoğraf' }); }
+    const line = [c.date, c.time, c.place].filter(Boolean).join('\n');
+    if (line) b.text(line, { x: m, y: b.h - m - 100, w: W * 0.5 - 8, size: 11, weight: '700', lh: 1.45, maxH: 60, bottom: false, name: 'Tarih, saat, yer' });
+    b.foot({ color: b.p.mute, unit: c.unit });
+  };
+
   /* ---------------- fotoğraflar (FLUX.2 ile özgün; ortak stok görsellere kaydedilir) ---------------- */
   const IMGS = {
     kampus: ['modern university campus building with large glass facade and limestone details at golden hour, students walking, architectural photography, wide angle', '16:9'],
@@ -394,7 +556,21 @@
     portre1: ['professional studio portrait of a confident middle-aged academic man in a navy suit, neutral background, soft light, friendly smile', '1:1'],
     portre2: ['professional studio portrait of a confident academic woman in a burgundy blazer, neutral background, soft light, friendly smile', '1:1'],
     cami: ['interior of a historic Seljuk era mosque with stone arches and intricate geometric tile patterns, soft daylight, peaceful', '4:5'],
-    kis: ['snow covered historic Mardin stone houses on a quiet winter morning, soft blue light, peaceful', '4:5']
+    kis: ['snow covered historic Mardin stone houses on a quiet winter morning, soft blue light, peaceful', '4:5'],
+    portre3: ['professional studio portrait of a young smiling academic man with glasses in a grey blazer, neutral background, soft light', '1:1'],
+    portre4: ['professional studio portrait of a young academic woman with a light headscarf in a navy blazer, neutral background, soft light, warm smile', '1:1'],
+    kongre: ['large international academic conference hall with audience seen from behind looking at a big screen on stage, blue ambient light, professional event photography', '16:9'],
+    mezun2: ['smiling university graduate in black gown and cap holding a rolled diploma in front of historic stone buildings, golden hour, shallow depth of field', '4:5'],
+    tercih: ['happy young university students walking and talking together on a sunny campus plaza with stone architecture, lively, candid photography', '4:5'],
+    kariyer: ['university career fair with students talking to company representatives at booths, bright modern hall, professional event photography', '16:9'],
+    fener: ['traditional ornate metal lanterns glowing warmly at night in a historic stone courtyard, ramadan atmosphere, bokeh lights', '4:5'],
+    muze: ['inside a historic stone museum hall with ancient artifacts in glass vitrines, warm spotlights, quiet atmosphere', '4:5'],
+    kod: ['students coding on laptops in a modern computer lab with code on screens, blue and warm light, focused teamwork', '16:9'],
+    gonullu: ['young volunteers planting tree saplings together in a green field on a sunny day, community, hopeful', '4:5'],
+    kahve: ['traditional Turkish coffee in ornate copper cup with Mardin stone wall and soft window light, still life, warm tones', '1:1'],
+    tiyatro: ['theatre stage with red velvet curtains half open and a single warm spotlight, empty stage, dramatic', '16:9'],
+    ova: ['vast green Mesopotamian plain in spring seen from Mardin hills with wildflowers in the foreground, soft morning light, landscape photography', '16:9'],
+    bayrak: ['Turkish flag waving against a clear blue sky, low angle, bright sunlight, patriotic, crisp', '4:5']
   };
   let STOCK = null;
   async function stockMap() { const L = await api('GET', '/stock'); STOCK = {}; L.forEach(x => { const m = /^tp:([a-z0-9_]+)$/.exec(x.name || ''); if (m) STOCK[m[1]] = x.url; }); return STOCK; }
@@ -417,7 +593,7 @@
   }
 
   /* ---------------- katalog (özgün içerik, Türkçe, kurumsal) ---------------- */
-  const CAT = { konf: 'Konferans ve Sempozyum', soy: 'Söyleşi, Seminer ve Atölye', duy: 'Duyuru ve Haber', gun: 'Özel Gün ve Kandil', tor: 'Mezuniyet ve Tören', sun: 'Sunum', sos: 'Sosyal Medya', bel: 'Belge ve Sertifika', kart: 'Kart ve Davetiye', web: 'Web ve Video' };
+  const CAT = { konf: 'Konferans ve Sempozyum', soy: 'Söyleşi, Seminer ve Atölye', duy: 'Duyuru ve Haber', gun: 'Özel Gün ve Kandil', tor: 'Mezuniyet ve Tören', sun: 'Sunum', sos: 'Sosyal Medya', bel: 'Belge ve Sertifika', kart: 'Kart ve Davetiye', web: 'Web ve Video', kar: 'Kariyer ve Öğrenci', ter: 'Tercih ve Tanıtım' };
   const T = [
     ['konf-ed-1', 'Uluslararası Sempozyum — Editoryal', 'konf', 'ig', 'editorial', 'gece', 'salon', { tag: 'Uluslararası Sempozyum', title: 'Mezopotamya’da Bilim ve Kültür', sub: 'Disiplinlerarası bir buluşma: tarih, dil, sanat ve bilim', date: '12–14 Mayıs 2027', time: '09:30', place: 'Kongre ve Kültür Merkezi', unit: 'Edebiyat Fakültesi' }],
     ['konf-split-1', 'Kongre Duyurusu — Kurumsal Panel', 'konf', 'ig', 'split', 'bordo', 'kampus', { tag: 'Ulusal Kongre', title: 'Sürdürülebilir Kentler ve Mimari Miras', sub: 'Bildiri özetleri için son tarih: 15 Mart 2027', speaker: 'Açılış konuşması: Prof. Dr. Ad Soyad', date: '22 Nisan 2027', time: '10:00', place: 'Kongre Merkezi A Salonu', unit: 'Mimarlık Bölümü' }],
@@ -471,7 +647,78 @@
     ['kart-dav-2', 'Davetiye — Lacivert Desen', 'kart', 'kare', 'pattern', 'lacivert', '', { tag: 'Davet', title: 'İftar Programı', sub: 'Üniversite ailesi olarak birlikte iftar ediyoruz', date: '10 Mart 2027', time: '18:45', place: 'Merkez Yemekhane' }],
     ['web-ban-1', 'Web Manşeti — Kongre', 'web', 'banner', 'banner', 'bordo', 'mardin', { tag: 'Uluslararası Kongre', title: 'Dil, Kültür ve Medeniyet Kongresi', date: '8–10 Kasım 2027', place: 'Mardin' }],
     ['web-ban-2', 'Web Manşeti — Tercih Dönemi', 'web', 'banner', 'banner', 'lacivert', 'ogrenci', { tag: 'Tercih Dönemi', title: 'Geleceğini Artuklu’da Kur', date: 'YKS Tercih Dönemi', place: 'tercih.artuklu.edu.tr' }],
-    ['web-yt-1', 'YouTube — Canlı Yayın', 'web', 'yt', 'thumb', 'lacivert', 'webinar', { tag: 'CANLI', title: 'Kariyer Günleri Canlı Yayını', speaker: 'Sektörden konuklar · Soru-cevap' }]
+    ['web-yt-1', 'YouTube — Canlı Yayın', 'web', 'yt', 'thumb', 'lacivert', 'webinar', { tag: 'CANLI', title: 'Kariyer Günleri Canlı Yayını', speaker: 'Sektörden konuklar · Soru-cevap' }],
+    // ——— 2. seri ———
+    ['konf-arch-1', 'Sempozyum — Mardin Kemeri', 'konf', 'ig', 'arch', 'tas', 'mardin', { tag: 'Uluslararası Sempozyum', title: 'Taşın Hafızası: Mardin Mimarisi', sub: 'Kültürel miras, restorasyon ve kent', date: '20–21 Mayıs 2027', place: 'Kongre Merkezi' }],
+    ['konf-arch-2', 'Kongre Hikâyesi — Kemer', 'konf', 'story', 'arch', 'bordo', 'kongre', { tag: 'Ulusal Kongre', title: 'Dijital Dönüşüm ve Toplum', sub: 'Bildiri özetleri: 1 Mart 2027’ye kadar', date: '15 Nisan 2027', time: '09:30', place: 'Rektörlük Konferans Salonu' }],
+    ['konf-ag-1', 'Kongre Programı — Akış', 'konf', 'a4', 'agenda', 'lacivert', '', { tag: 'Kongre Programı · 1. Gün', title: 'Dil, Kültür ve Medeniyet Kongresi', date: '8 Kasım 2027', place: 'Kongre Merkezi', items: [['09:00', 'Kayıt ve karşılama', 'Fuaye'], ['09:45', 'Açılış konuşmaları', 'Rektör ve davetli konuşmacılar'], ['10:30', 'Açılış paneli', 'Mezopotamya’da diller ve yazı'], ['12:00', 'Öğle arası', ''], ['13:30', 'Paralel oturumlar I', 'A, B ve C salonları'], ['15:30', 'Paralel oturumlar II', 'A, B ve C salonları'], ['17:00', 'Kapanış ve kültür gezisi', 'Eski Mardin'] ], unit: 'Yaşayan Diller Enstitüsü' }],
+    ['konf-ag-2', 'Çalıştay Akışı — Kare', 'konf', 'kare', 'agenda', 'bordo', '', { tag: 'Çalıştay Akışı', title: 'Akademik Yayıncılık Çalıştayı', date: '3 Mart 2027', place: 'Senato Salonu', items: [['10:00', 'Açılış'], ['10:30', 'Dergi editörleri paneli'], ['13:30', 'Uygulama grupları'], ['16:00', 'Sonuç bildirgesi']] }],
+    ['konf-pan-1', 'Panel — Üç Konuşmacı', 'konf', 'ig', 'panel', 'lacivert', '', { tag: 'Panel', title: 'Yükseköğretimde Yapay Zekâ', people: [['portre1', 'Prof. Dr. Ad Soyad', 'Bilgisayar Müh.'], ['portre2', 'Doç. Dr. Ad Soyad', 'Eğitim Bilimleri'], ['portre3', 'Dr. Öğr. Üyesi Ad Soyad', 'Hukuk Fakültesi']], mod: 'Prof. Dr. Ad Soyad', date: '24 Mart 2027', time: '14:00', place: 'Kongre Merkezi B Salonu' }],
+    ['konf-pan-2', 'Panel — Bordo Hikâye', 'konf', 'story', 'panel', 'bordo', '', { tag: 'Panel', title: 'Kadın ve Bilim', people: [['portre2', 'Prof. Dr. Ad Soyad', 'Tıp Fakültesi'], ['portre4', 'Doç. Dr. Ad Soyad', 'Fen Fakültesi'], ['portre3', 'Dr. Ad Soyad', 'Sosyoloji']], mod: 'Doç. Dr. Ad Soyad', date: '8 Mart 2027', time: '13:30', place: 'Rektörlük Konferans Salonu' }],
+    ['konf-col-1', 'Kongre Kolajı — Fotoğraflı', 'konf', 'ig', 'collage', 'beyaz', 'kongre', { tag: 'Geride Bıraktık', title: 'Kongremiz 600 Katılımcıyla Tamamlandı', sub: '3 gün, 48 oturum, 12 ülke', more: ['salon', 'mardin'], unit: 'Kurumsal İletişim' }],
+    ['konf-min-1', 'Sempozyum — Minimal', 'konf', 'a4', 'minimal', 'beyaz', 'tas', { num: 'V.', tag: 'Uluslararası Artuklu Sempozyumu', title: 'Kent, Kimlik ve Miras', sub: 'Tarih, sanat tarihi, mimarlık ve arkeoloji alanlarından araştırmacıları Mardin’e davet ediyoruz.', date: '6–8 Ekim 2027', time: '09:00', place: 'Kasımiye Medresesi' }],
+    ['soy-arch-1', 'Söyleşi — Kemer Portre', 'soy', 'ig', 'arch', 'bordo', 'portre4', { tag: 'Söyleşi', title: 'Bilim İnsanı Olmak', sub: 'Konuk: Doç. Dr. Ad Soyad', date: '17 Nisan 2027', time: '14:00', place: 'Merkez Kütüphane' }],
+    ['soy-min-1', 'Seminer — Minimal Beyaz', 'soy', 'ig', 'minimal', 'beyaz', 'kitap', { num: '04', tag: 'Seminer Dizisi', title: 'Nitel Araştırma Yöntemleri', sub: 'Lisansüstü öğrenciler için uygulamalı seminer', date: '12 Mart 2027', time: '13:30', place: 'Sosyal Bilimler Enstitüsü' }],
+    ['soy-bau-1', 'Atölye — Modern Geometrik', 'soy', 'ig', 'bauhaus', 'lacivert', '', { tag: 'Atölye', title: 'Tasarım Düşüncesi Atölyesi', sub: 'Fikirden prototipe bir günlük yolculuk', date: '2 Nisan 2027', time: '10:00', place: 'Girişimcilik Merkezi' }],
+    ['soy-kod-1', 'Kodlama Kampı — Duotone', 'soy', 'ig', 'duotone', 'lacivert', 'kod', { tag: 'Kodlama Kampı', title: 'Python ile Veri Bilimi', sub: 'Başlangıç seviyesi · 5 gün · Sertifikalı', date: '1–5 Temmuz 2027', time: '10:00', place: 'Bilgisayar Laboratuvarı' }],
+    ['soy-tiy-1', 'Tiyatro Gösterimi — Editoryal', 'soy', 'story', 'editorial', 'gece', 'tiyatro', { tag: 'Tiyatro Topluluğu Sunar', title: 'Kerbela’dan Mardin’e', sub: 'Öğrenci tiyatrosunun yeni oyunu', date: '28 Nisan 2027', time: '19:30', place: 'Kültür Merkezi Sahnesi' }],
+    ['duy-cd-1', 'Geri Sayım — Kongre', 'duy', 'ig', 'countdown', 'bordo', '', { tag: 'Kongreye Son', num: '7', title: 'Dil, Kültür ve Medeniyet Kongresi', date: '8 Kasım 2027', place: 'Mardin' }],
+    ['duy-cd-2', 'Geri Sayım — Başvuru (hikâye)', 'duy', 'story', 'countdown', 'lacivert', 'kampus', { tag: 'Başvurulara Son', num: '3', title: 'Erasmus+ Başvuruları Kapanıyor', date: '14 Şubat 2027', place: 'erasmus.artuklu.edu.tr' }],
+    ['duy-stat-1', 'Başarı — Büyük Rakam', 'duy', 'ig', 'stat', 'bordo', 'lab', { tag: 'Araştırmada Rekor', num: '128', title: 'Destekli Araştırma Projesi', sub: 'TÜBİTAK, AB ve BAP destekli projelerimizle araştırma üniversitesi olma yolunda.', unit: 'Proje Ofisi' }],
+    ['duy-stat-2', 'Sayılarla Üniversitemiz', 'duy', 'kare', 'stat', 'lacivert', '', { tag: 'Sayılarla Artuklu', num: '20.000+', title: 'Öğrenci', items: [['11', 'Fakülte'], ['4', 'Enstitü'], ['900+', 'Akademisyen']] }],
+    ['duy-stat-3', 'Sıralama Haberi — Hikâye', 'duy', 'story', 'stat', 'gece', 'kampus', { tag: 'Uluslararası Sıralama', num: 'İLK 500', title: 'Genç Üniversiteler Arasında', sub: 'Üniversitemiz bu yıl ilk kez listeye girdi.' }],
+    ['duy-chk-1', 'Burs İlanı — Kontrol Listesi', 'duy', 'ig', 'checklist', 'beyaz', 'ogrenci', { tag: 'Burs Başvurusu', title: 'Başarı Bursu Başvuru Şartları', items: ['Genel not ortalaması en az 3.00', 'Disiplin cezası almamış olmak', 'Başka bir kurumdan burs almıyor olmak', 'Gelir belgesi ve öğrenci belgesi'], date: '28 Şubat 2027', place: 'sks.artuklu.edu.tr', unit: 'SKS Daire Başkanlığı' }],
+    ['duy-min-1', 'Haber — Minimal', 'duy', 'ig', 'minimal', 'tas', 'muze', { num: 'HABER', tag: 'Kültür Mirası', title: 'Kampüs Müzesi Ziyarete Açıldı', sub: 'Bölgenin arkeolojik buluntuları, öğrencilerimizin hazırladığı sergiyle ilk kez bir arada.', date: 'Hafta içi her gün', time: '09:00–17:00', place: 'Merkez Kampüs' }],
+    ['duy-col-1', 'Etkinlik Kolajı — Bahar Şenliği', 'duy', 'ig', 'collage', 'bordo', 'konser', { tag: 'Bahar Şenliği 2027', title: 'Üç Gün Boyunca Kampüs Sizin', sub: 'Konserler, yarışmalar, topluluk stantları', more: ['spor', 'sanat'] }],
+    ['gun-bay-3', 'Ramazan Bayramı — Fenerler', 'gun', 'ig', 'kandil', 'gece', 'fener', { tag: 'Bayram Tebriği', title: 'Ramazan Bayramınız Mübarek Olsun', sub: 'Sevdiklerinizle birlikte huzurlu, sağlıklı ve bereketli bir bayram dileriz.' }],
+    ['gun-bay-4', 'Bayram — Mardin Kemeri', 'gun', 'story', 'arch', 'zumrut', 'mardin', { tag: 'Bayramınız Mübarek Olsun', title: 'Kurban Bayramı', sub: 'Paylaşmanın, kardeşliğin ve dayanışmanın bayramı' }],
+    ['gun-ram-1', 'Ramazan — Hoş Geldin', 'gun', 'kare', 'kandil', 'bordo', 'fener', { tag: 'On Bir Ayın Sultanı', title: 'Hoş Geldin Ya Şehr-i Ramazan', sub: 'Rahmet ve bereket dolu bir Ramazan dileriz.' }],
+    ['gun-kan-4', 'Regaip Kandili — Kemer', 'gun', 'ig', 'arch', 'lacivert', 'cami', { tag: 'Hayırlı Kandiller', title: 'Regaip Kandili', sub: 'Mübarek üç ayların ilk kandilini tebrik ederiz.' }],
+    ['gun-mev-1', 'Mevlid Kandili — Desen', 'gun', 'kare', 'pattern', 'gece', '', { tag: 'Hayırlı Kandiller', title: 'Mevlid Kandili', sub: 'Rahmet ve huzur dolu bir gece dileriz' }],
+    ['gun-29-1', '29 Ekim — Bayrak', 'gun', 'ig', 'duotone', 'bordo', 'bayrak', { tag: '29 Ekim', title: 'Cumhuriyet Bayramımız Kutlu Olsun', sub: 'Cumhuriyetimizin 104. yılı' }],
+    ['gun-29-2', '29 Ekim — Tipografik Hikâye', 'gun', 'story', 'typo', 'bordo', '', { tag: 'Cumhuriyet Bayramı', title: '104. Yıl', sub: 'Cumhuriyetimizin kuruluş yıl dönümü kutlu olsun', date: '29 Ekim 2027' }],
+    ['gun-30-1', '30 Ağustos — Zafer', 'gun', 'ig', 'typo', 'lacivert', '', { tag: 'Zafer Bayramı', title: '30 Ağustos', sub: 'Büyük Taarruz’un yıl dönümü kutlu olsun', date: '30 Ağustos 2027' }],
+    ['gun-10-1', '10 Kasım — Anma', 'gun', 'ig', 'anma', 'gece', 'bayrak', { tag: 'Saygı, Minnet ve Özlemle', title: '10 Kasım', sub: 'Cumhuriyetimizin kurucusu Gazi Mustafa Kemal Atatürk’ü vefatının yıl dönümünde anıyoruz.' }],
+    ['gun-15-1', '15 Temmuz — Anma', 'gun', 'kare', 'anma', 'gece', 'bayrak', { tag: 'Demokrasi ve Millî Birlik Günü', title: '15 Temmuz', sub: 'Şehitlerimizi rahmet ve minnetle anıyoruz.' }],
+    ['gun-8m-1', '8 Mart — Modern', 'gun', 'ig', 'bauhaus', 'bordo', '', { tag: '8 Mart', title: 'Dünya Kadınlar Günü', sub: 'Bilimde, sanatta ve hayatın her alanında emeği olan tüm kadınlara' }],
+    ['gun-cev-1', 'Çevre Günü — Gönüllüler', 'gun', 'ig', 'editorial', 'zumrut', 'gonullu', { tag: '5 Haziran Dünya Çevre Günü', title: 'Bir Fidan, Bir Gelecek', sub: 'Kampüste 1.000 fidan dikiyoruz — sen de katıl', font: 'Montserrat', date: '5 Haziran 2027', time: '10:00', place: 'Merkez Kampüs' }],
+    ['gun-kah-1', 'Dünya Kahve Günü — Sosyal', 'gun', 'kare', 'quote', 'tas', 'kahve', { title: 'Gönül ne kahve ister ne kahvehane, gönül sohbet ister kahve bahane.', speaker: 'Türk atasözü', role: '1 Ekim Dünya Kahve Günü' }],
+    ['tor-mez-3', 'Mezuniyet — Kemer Portre', 'tor', 'story', 'arch', 'lacivert', 'mezun2', { tag: 'Mezuniyet Töreni 2027', title: 'Tebrikler Mezunlarımız', sub: 'Yolunuz açık, başarınız daim olsun.', date: '25 Haziran 2027', time: '17:00', place: 'Merkez Kampüs' }],
+    ['tor-mez-4', 'Mezuniyet — Geri Sayım', 'tor', 'ig', 'countdown', 'bordo', 'mezuniyet', { tag: 'Mezuniyete Son', num: '10', title: 'Mezuniyet Töreni 2027', date: '25 Haziran 2027', place: 'Merkez Kampüs' }],
+    ['tor-mez-5', 'Mezuniyet Programı — Akış', 'tor', 'ig', 'agenda', 'tas', '', { tag: 'Tören Programı', title: 'Mezuniyet Töreni', date: '25 Haziran 2027', place: 'Merkez Kampüs Açık Hava Alanı', items: [['16:00', 'Mezunların toplanması', 'Fakülte alanları'], ['17:00', 'Saygı duruşu ve İstiklal Marşı'], ['17:15', 'Rektörün konuşması'], ['17:45', 'Dereceye girenlere ödül'], ['18:30', 'Kep atma ve fotoğraf']] }],
+    ['tor-mez-6', 'Mezuniyet Kolajı', 'tor', 'kare', 'collage', 'lacivert', 'mezun2', { tag: 'Mezuniyet 2027', title: 'Anılarla Dolu Bir Gün', more: ['mezuniyet', 'kampus'] }],
+    ['tor-acl-2', 'Açılış Dersi — Zarif', 'tor', 'ig', 'elegant', 'beyaz', 'kutuphane', { tag: 'Akademik Yılı Açılış Dersi', title: 'Bilginin Yolculuğu', sub: 'Prof. Dr. Ad Soyad', date: '27 Eylül 2027', time: '10:00', place: 'Kongre Merkezi' }],
+    ['sun-cov-4', 'Sunum Kapağı — Mardin', 'sun', 'sunum', 'slideCover', 'gece', 'ova', { tag: 'Bölgesel Kalkınma', title: 'Mezopotamya Ovası Tarım Stratejisi', sub: 'Saha verileri ve öneriler', speaker: 'Prof. Dr. Ad Soyad' }],
+    ['sun-cov-5', 'Sunum Kapağı — Kemer', 'sun', 'sunum', 'arch', 'tas', 'mardin', { tag: 'Faaliyet Raporu', title: '2026 Yılı Kurumsal Faaliyet Raporu', sub: 'Rektörlük · Strateji Geliştirme Daire Başkanlığı' }],
+    ['sun-stat-1', 'Sunum — Rakam Slaytı', 'sun', 'sunum', 'stat', 'bordo', '', { tag: 'Öne Çıkan', num: '%42', title: 'Yayın sayısında artış', sub: 'Son iki yılda uluslararası indeksli yayınlarımız' }],
+    ['sun-ag-1', 'Sunum — Gündem Slaytı', 'sun', 'sunum', 'collage', 'lacivert', 'kampus', { tag: 'Tanıtım Sunumu', title: 'Mardin Artuklu Üniversitesi', sub: 'Eğitim, araştırma ve toplumsal katkı', more: ['kutuphane', 'lab'] }],
+    ['sun-min-1', 'Sunum — Minimal Başlık', 'sun', 'sunum', 'minimal', 'beyaz', '', { num: '03', tag: 'Bölüm', title: 'Araştırma ve Geliştirme', sub: 'Merkezler, laboratuvarlar ve projeler' }],
+    ['sos-bau-1', 'Topluluk Tanıtımı — Geometrik', 'sos', 'story', 'bauhaus', 'zumrut', '', { tag: 'Öğrenci Topluluğu', title: 'Fotoğraf Topluluğu Yeni Üyelerini Arıyor', sub: 'Tanışma toplantısı', date: '6 Ekim 2027', time: '15:00', place: 'Öğrenci Yaşam Merkezi' }],
+    ['sos-bau-2', 'Şenlik — Geometrik Kare', 'sos', 'kare', 'bauhaus', 'bordo', '', { tag: 'Bahar Şenliği', title: 'Kampüste Festival Var', date: '18–20 Mayıs 2027', place: 'Merkez Kampüs' }],
+    ['sos-quote-3', 'Söz Kartı — Kemer', 'sos', 'ig', 'arch', 'gece', 'elyazma', { tag: 'Günün Sözü', title: 'Bilgi, paylaşıldıkça çoğalan tek hazinedir.', sub: '' }],
+    ['sos-muze-1', 'Müze Haftası — Editoryal', 'sos', 'ig', 'editorial', 'tas', 'muze', { tag: '18–24 Mayıs Müzeler Haftası', title: 'Geçmişe Açılan Kapı', sub: 'Kampüs müzesi hafta boyunca ücretsiz', font: 'Playfair Display', unit: 'Arkeoloji Bölümü' }],
+    ['kar-fuar-1', 'Kariyer Fuarı — Editoryal', 'kar', 'ig', 'editorial', 'lacivert', 'kariyer', { tag: 'Kariyer Fuarı 2027', title: 'Geleceğinle Tanış', sub: '40’tan fazla kurum, staj ve iş olanakları', font: 'Montserrat', date: '16–17 Nisan 2027', time: '10:00', place: 'Kongre Merkezi Fuaye', unit: 'Kariyer Merkezi' }],
+    ['kar-staj-1', 'Staj İlanı — Kontrol Listesi', 'kar', 'ig', 'checklist', 'bordo', 'kod', { tag: 'Staj İlanı', title: 'Yazılım Stajyeri Arıyoruz', items: ['Bilgisayar veya yazılım mühendisliği 3. ya da 4. sınıf', 'Temel Python veya JavaScript bilgisi', 'Haftada en az 3 gün çalışabilmek'], date: '20 Mart 2027', place: 'kariyer.artuklu.edu.tr', unit: 'Kariyer Merkezi' }],
+    ['kar-cv-1', 'CV Atölyesi — Bilgi Kartı', 'kar', 'kare', 'info', 'zumrut', '', { tag: 'Kariyer İpucu', title: 'Etkili Bir CV İçin', items: ['Tek sayfada, sade ve okunaklı tut', 'Her deneyimi sonuçlarıyla anlat', 'İlana göre anahtar kelimeleri uyarla'], unit: 'Kariyer Merkezi' }],
+    ['kar-spk-1', 'Kariyer Söyleşisi — Konuşmacı', 'kar', 'ig', 'speaker', 'gece', 'portre3', { tag: 'Mezun Buluşması', speaker: 'Ad Soyad', role: 'Mezunumuz · Yazılım Mühendisi', title: 'Kampüsten Sektöre: İlk Beş Yılım', date: '9 Nisan 2027', time: '15:00', place: 'Mühendislik Fakültesi Amfi 1' }],
+    ['kar-gon-1', 'Gönüllülük Çağrısı — Bölünmüş', 'kar', 'ig', 'split', 'zumrut', 'gonullu', { tag: 'Gönüllü Ol', title: 'Toplumsal Katkı Projelerine Katıl', sub: 'Eğitim, çevre ve sağlık projelerinde gönüllü öğrencilerimizi bekliyoruz.', date: 'Başvuru: 1–15 Mart', place: 'Öğrenci Toplulukları Ofisi' }],
+    ['kar-kod-1', 'Hackathon — Geri Sayım', 'kar', 'story', 'countdown', 'gece', 'kod', { tag: 'Hackathon’a', num: '48', unitw: 'SAAT', title: 'Artuklu Hackathon 2027', date: '12–13 Mayıs 2027', place: 'Teknokent' }],
+    ['ter-ban-1', 'Tercih — Kemer Tanıtım', 'ter', 'ig', 'arch', 'bordo', 'tercih', { tag: 'Tercih Dönemi 2027', title: 'Geleceğini Artuklu’da Kur', sub: 'Tarihin ve bilimin buluştuğu kampüste yerini al.', place: 'tercih.artuklu.edu.tr' }],
+    ['ter-stat-1', 'Tercih — Sayılarla', 'ter', 'story', 'stat', 'bordo', 'tercih', { tag: 'Neden Artuklu?', num: '90+', title: 'Lisans ve Ön Lisans Programı', sub: 'Modern kampüs, uygun yaşam maliyeti, tarihî bir şehir.', items: [['%100', 'Erasmus+'], ['7/24', 'Kütüphane'], ['40+', 'Topluluk']] }],
+    ['ter-chk-1', 'Tercih — Neden Biz', 'ter', 'ig', 'checklist', 'lacivert', 'kampus', { tag: 'Tercih Rehberi', title: 'Artuklu’yu Tercih Etmen İçin 5 Neden', items: ['Alanında uzman akademik kadro', 'Erasmus+ ve Mevlana değişim olanakları', 'Kampüs içi yurt ve burs imkânları', 'Güçlü kültür, sanat ve spor hayatı', 'UNESCO geçici listesindeki tarihî Mardin'], date: 'YKS tercih dönemi', dlabel: 'Tercih', place: 'tercih.artuklu.edu.tr' }],
+    ['ter-col-1', 'Kampüs Hayatı — Kolaj', 'ter', 'ig', 'collage', 'tas', 'tercih', { tag: 'Kampüs Hayatı', title: 'Burada Öğrenmek Başka', sub: 'Dersler, topluluklar, şenlikler ve Mardin’in eşsiz atmosferi', more: ['kutuphane', 'konser'] }],
+    ['ter-cd-1', 'Tercih — Geri Sayım', 'ter', 'kare', 'countdown', 'lacivert', '', { tag: 'Tercihlerin Bitmesine', num: '5', title: 'Tercih Listene Artuklu’yu Ekle', date: 'Son gün: 4 Ağustos', place: 'tercih.artuklu.edu.tr' }],
+    ['ter-yt-1', 'Tercih — YouTube Tanıtım', 'ter', 'yt', 'thumb', 'bordo', 'tercih', { tag: 'TANITIM', title: 'Artuklu’da Bir Gün', speaker: 'Kampüs turu · Öğrenci gözünden' }],
+    ['ter-ban-2', 'Tercih — Web Manşeti (Kemer)', 'ter', 'banner', 'banner', 'bordo', 'mardin', { tag: 'Tercih Dönemi 2027', title: 'Tarihin Kalbinde Bilim', date: 'Tercih rehberi', place: 'tercih.artuklu.edu.tr' }],
+    ['bel-cert-4', 'Sertifika — Lacivert Kurs', 'bel', 'belge', 'certificate', 'beyaz', '', { tag: 'SERTİFİKA', title: 'Python ile Veri Bilimi Kursu', sub: 'Sürekli Eğitim Merkezi tarafından düzenlenen 40 saatlik “Python ile Veri Bilimi” kursunu başarıyla tamamlamıştır.', speaker: 'Ad SOYAD', date: '5 Temmuz 2027', sign2: 'Ad Soyad', sign2r: 'MAUSEM Müdürü' }],
+    ['bel-cert-5', 'Onur Belgesi — Taş', 'bel', 'belge', 'certificate', 'tas', '', { tag: 'ONUR BELGESİ', title: 'Akademik Başarı', sub: '2026–2027 akademik yılını bölüm birincisi olarak tamamladığınız için bu belge verilmiştir.', speaker: 'Ad SOYAD', date: '25 Haziran 2027' }],
+    ['kart-dav-3', 'Davetiye — Kemer', 'kart', 'a4', 'arch', 'tas', 'cami', { tag: 'Davetiye', title: 'Kültür Mirası Ödül Töreni', sub: 'Onurlu bu gecede sizleri aramızda görmekten mutluluk duyarız.', date: '18 Nisan 2027', time: '19:00', place: 'Zinciriye Medresesi' }],
+    ['kart-dav-4', 'İftar Davetiyesi — Fener', 'kart', 'ig', 'elegant', 'gece', 'fener', { tag: 'Davet', title: 'Geleneksel İftar Programı', sub: 'Üniversite ailemizle aynı sofrada buluşalım.', date: '2 Mart 2027', time: '18:40', place: 'Merkez Yemekhane' }],
+    ['kart-yaka-3', 'Yaka Kartı — Görevli', 'kart', 'kart', 'badge', 'zumrut', 'portre4', { tag: 'GÖREVLİ', title: 'Kariyer Fuarı 2027', speaker: 'Ad SOYAD', role: 'Organizasyon Ekibi', date: '16–17 Nisan 2027', place: 'Kongre Merkezi' }],
+    ['web-ban-3', 'Web Manşeti — Kariyer', 'web', 'banner', 'banner', 'lacivert', 'kariyer', { tag: 'Kariyer Fuarı', title: 'Geleceğinle Tanış', date: '16–17 Nisan 2027', place: 'Kongre Merkezi' }],
+    ['web-ban-4', 'Web Manşeti — Müze', 'web', 'banner', 'banner', 'tas', 'muze', { tag: 'Kampüs Müzesi', title: 'Geçmişe Açılan Kapı', date: 'Hafta içi 09:00–17:00', place: 'Merkez Kampüs' }],
+    ['web-yt-2', 'YouTube — Panel Kaydı', 'web', 'yt', 'thumb', 'gece', 'kongre', { tag: 'PANEL', title: 'Yükseköğretimde Yapay Zekâ', speaker: 'Tam kayıt · 3 konuşmacı' }],
+    ['web-yt-3', 'YouTube — Söyleşi (Kemer)', 'web', 'yt', 'arch', 'bordo', 'soylesi', { tag: 'Söyleşi Kaydı', title: 'Bir Şehri Yazmak', sub: 'Yazar söyleşisinin tamamı' }]
   ];
   const kid = s => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0; h2 = Math.imul(h2 ^ s.charCodeAt(i), 2246822519) >>> 0; } return 'k' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0'); };
   const FONTS = ['Montserrat', 'Playfair Display', 'Oswald', 'Cinzel', 'Cormorant Garamond', 'Great Vibes', 'Anton'];
@@ -485,7 +732,7 @@
   }
   function buildOne(t, imgOf) {
     const [id, name, cat, fmt, lay, pal, img, c] = t; const b = new Builder(fmt, P[pal]);
-    L[lay](b, c, img ? imgOf(img) : null);
+    L[lay](b, c, img ? imgOf(img) : null, imgOf);
     return { id: kid('tp:' + id), key: id, name, cat: CAT[cat], fmt, w: b.w, h: b.h, d: b.design(name) };
   }
   async function buildAll(o) {
@@ -502,7 +749,7 @@
   async function publishAll(o) {
     o = o || {}; if (!isAdmin()) throw new Error('Yalnızca yöneticiler yayınlayabilir');
     const log = o.log || (m => console.log(m)); await stockMap();
-    const need = [...new Set(T.map(t => t[6]).filter(Boolean))];
+    const need = [...new Set(T.flatMap(t => [t[6]].concat(t[7].more || [], (t[7].people || []).map(p => p[0]))).filter(Boolean))];
     const imgs = {};
     for (const k of need) { if (o.noImages) { imgs[k] = STOCK[k] || placeholder(k); continue; } try { imgs[k] = await ensureImage(k, log); } catch (e) { log('Fotoğraf üretilemedi (' + k + '): ' + e.message + ' — yer tutucu kullanılıyor'); imgs[k] = placeholder(k); if (/kota/i.test(e.message)) o.noImages = true; } }
     const list = await buildAll({ imgOf: k => imgs[k], only: o.only }); let n = 0;

@@ -13,27 +13,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   try {
     const A = await open('admin@test.com', 'Admin12345');
     const st = await A.evaluate(async () => { const L = await madiTplPro.buildAll(); const fmts = new Set(L.map(x => x.fmt)), cats = new Set(L.map(x => x.cat)); const bad = L.filter(x => x.d.els.some(e => e.type === 'text' && (!e.text || e.fontSize < 5 || e.x - e.width / 2 < -1 || e.x + e.width / 2 > x.d.cw + 1))); const ids = new Set(L.map(x => x.id)); return { n: L.length, fmts: fmts.size, cats: cats.size, bad: bad.map(x => x.key), uniq: ids.size === L.length, kid: L.every(x => /^k[a-f0-9]{16}$/.test(x.id)) }; });
-    ok('motor: 53 şablon, 9 biçim, 10 kategori; kimlikler benzersiz ve geçerli', st.n === 53 && st.fmts === 9 && st.cats === 10 && st.uniq && st.kid, JSON.stringify(st));
+    ok('motor: 123 şablon, 9 biçim, 12 kategori; kimlikler benzersiz ve geçerli', st.n === 123 && st.fmts === 9 && st.cats === 12 && st.uniq && st.kid, JSON.stringify(st));
     ok('metinler tuval dışına taşmaz, boş metin yok', st.bad.length === 0, st.bad.join(','));
     // üye yayınlayamaz
     await A.evaluate(async () => fetch('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ email: 'uye@artuklu.edu.tr', name: 'Ayşe Üye', password: 'Parola12345', role: 'user' }) }));
     // yönetici kartından yayınla (yer tutucu fotoğraflarla)
     await A.evaluate(() => window.madiAdmin.open('kurum')); await A.waitForSelector('#tpAdm [data-tp]', { timeout: 10000 });
     await A.check('#tpAdm [data-tpn]'); await A.click('#tpAdm [data-tp]');
-    await A.waitForFunction(() => /Tamamlandı/.test((document.querySelector('#tpAdm [data-tl]') || {}).textContent || ''), null, { timeout: 180000 });
+    await A.waitForFunction(() => /Tamamlandı/.test((document.querySelector('#tpAdm [data-tl]') || {}).textContent || ''), null, { timeout: 400000 });
     const kt = await A.evaluate(async () => (await fetch('/api/ktpl', { headers: { 'x-requested-with': 'studyo' } })).json());
-    ok('yönetim kartı 53 şablonu kurumsal şablon olarak yayınlar (küçük resimli)', kt.length === 53 && kt.every(x => x.thumb && x.thumb.startsWith('data:image/jpeg')), kt.length);
+    ok('yönetim kartı 123 şablonu kurumsal şablon olarak yayınlar (küçük resimli)', kt.length === 123 && kt.every(x => x.thumb && x.thumb.startsWith('data:image/jpeg')), kt.length);
     await A.evaluate(() => window.madiAdmin.close());
     // galeri
     const P = await open('uye@artuklu.edu.tr', 'Parola12345'); await P.waitForSelector('#tpPro .tp-k', { timeout: 15000 });
     const g = await P.evaluate(() => ({ n: document.querySelectorAll('#tpPro .tp-k').length, cats: document.querySelectorAll('#tpPro [data-tc]').length, fm: document.querySelectorAll('#tpPro [data-tf]').length, kt: getComputedStyle(document.getElementById('hKt') || document.body).display, before: document.getElementById('tpPro').compareDocumentPosition(document.getElementById('hTpl')) & 4 }));
-    ok('üye ana sayfada Premium galeriyi görür (53 kart, 10 kategori + Tümü, biçim filtresi)', g.n === 53 && g.cats === 11 && g.fm >= 6 && !!g.before, JSON.stringify(g));
+    ok('üye ana sayfada Premium galeriyi görür (123 kart, 12 kategori + Tümü, biçim filtresi)', g.n === 123 && g.cats === 13 && g.fm >= 6 && !!g.before, JSON.stringify(g));
     await P.click('#tpPro [data-tc="Özel Gün ve Kandil"]'); const nk = await P.evaluate(() => document.querySelectorAll('#tpPro .tp-k').length);
-    ok('kategori filtresi', nk === 10, nk);
+    ok('kategori filtresi', nk === 23, nk);
     await P.click('#tpPro [data-tc=""]'); await P.click('#tpPro [data-tf="yatay"]'); const ny = await P.evaluate(() => document.querySelectorAll('#tpPro .tp-k').length);
-    ok('biçim filtresi (yatay: sunum, sertifika, YouTube)', ny === 10, ny);
+    ok('biçim filtresi (yatay: sunum, sertifika, YouTube)', ny === 20, ny);
     await P.click('#tpPro [data-tf=""]'); await P.fill('#tpPro [data-tq]', 'yaka'); await P.waitForTimeout(500);
-    ok('arama (ad ve kategoride)', await P.evaluate(() => document.querySelectorAll('#tpPro .tp-k').length) === 2);
+    ok('arama (ad ve kategoride)', await P.evaluate(() => document.querySelectorAll('#tpPro .tp-k').length) === 3);
     await P.fill('#tpPro [data-tq]', 'kandil'); await P.waitForTimeout(500);
     await P.click('#tpPro .tp-k'); await P.waitForSelector('.tp-pv [data-use]');
     ok('karta tıklayınca önizleme ve 6 renk teması', await P.evaluate(() => document.querySelectorAll('.tp-pv [data-pal]').length === 6 && !!document.querySelector('.tp-pv [data-pal].on')));
@@ -46,7 +46,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok('karta tıklayınca şablon editörde açılır', ed.els > 5 && /Kandil|Kadir/.test(ed.title), JSON.stringify(ed));
     await P.evaluate(() => document.querySelector('#dockNav [data-tab=templates]').click()); await P.waitForSelector('#tpProEd .tp-ek', { timeout: 8000 });
     ok('editör Şablonlar panelinde Premium bölümü (8 kart + tümünü gör)', await P.evaluate(() => document.querySelectorAll('#tpProEd .tp-ek').length === 8 && !!document.querySelector('#tpProEd [data-ea]')));
-    await P.selectOption('#tpProEd [data-ec]', 'Sunum'); ok('editör panelinde kategori seçimi', await P.evaluate(() => document.querySelectorAll('#tpProEd .tp-ek').length === 5));
+    await P.selectOption('#tpProEd [data-ec]', 'Sunum'); ok('editör panelinde kategori seçimi', await P.evaluate(() => document.querySelectorAll('#tpProEd .tp-ek').length === 8));
     ok('sayfa hatası yok', errs.length === 0, errs.join(' | '));
   } catch (e) { ok('beklenmeyen hata', false, e.stack); }
   await b.close(); srv.kill();
