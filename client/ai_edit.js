@@ -71,7 +71,7 @@
       state.elements.forEach(e => { e.y = ys.get(e) != null ? ys.get(e) : e.y; });
       const grown = [], placed = new Set(); fix.forEach(e => { e.y = e.__top + e.height / 2; refit(e); clampIn(e);
         if (e.__new) {   // yeni öğe bir şeyin üstüne düştüyse onun altına yerleş; alttakiler reflow ile iner
-          for (let z = 0; z < 8; z++) { const hit = movable().filter(o => o !== e && (!o.__new || placed.has(o)) && o.x + o.width / 2 > e.x - e.width / 2 && o.x - o.width / 2 < e.x + e.width / 2 && o.y - o.height / 2 < e.y + e.height / 2 - 0.5 && o.y + o.height / 2 > e.y - e.height / 2 + 0.5);
+          for (let z = 0; z < 8; z++) { const hit = movable().filter(o => o !== e && (!o.__new || placed.has(o)) && o.x + o.width / 2 > e.x - e.width / 2 && o.x - o.width / 2 < e.x + e.width / 2 && o.y - o.height / 2 < e.y + e.height / 2 - 0.5 && o.y + o.height / 2 > e.y - e.height / 2 + 0.5 && (z === 0 || placed.has(o)));
             if (!hit.length) break; e.y = Math.max(...hit.map(o => o.y + o.height / 2)) + 6 + e.height / 2; }
           placed.add(e); grown.push([e, e.y - e.height / 2, e.height]); return; }
         const d = e.y + e.height / 2 - e.__ob; if (d > 1) grown.push([e, e.__ob, d]); });
@@ -91,7 +91,7 @@
     let conflict = false;
     grown.forEach(([g]) => { const q = [g], seen = new Set([g]);
       while (q.length) { const a = q.shift(), al = a.x - a.width / 2, ar = a.x + a.width / 2;
-        free.forEach(e => { if (seen.has(e)) return; const l = e.x - e.width / 2, r = e.x + e.width / 2; if (r <= al || l >= ar) return; if (top(e) < top(a) + 2) return;
+        free.forEach(e => { if (seen.has(e)) return; const l = e.x - e.width / 2, r = e.x + e.width / 2; if (r <= al || l >= ar) return; if (a.__new ? (e.__new || e.y < top(a)) : top(e) < top(a) + 2) return;
           const need = bot(a) + 6 - top(e); if (need <= 0) return; if (anch(e)) { conflict = true; return; } e.y += need; seen.add(e); q.push(e); }); } });
     return conflict;
   }
