@@ -545,7 +545,14 @@ function App(req, env, ctx, url) {
       return json(200, { ok: true, ai: { ...nx, users: undefined } });
     }
     // --- Kurumsal şablonlar: yönetici yayınlar, tüm üyeler görür ve kopyasını açar ---
-    if (m === 'GET' && p === '/api/ktpl') return json(200, await all('SELECT id,name,cat,thumb,w,h,ts,sort FROM ktpl ORDER BY sort DESC, ts DESC'));
+    if (m === 'GET' && p === '/api/ktpl') {
+      // Liste büyük (190 şablon × küçük resim ≈ 3 MB): önce ucuz bir damga; değişmediyse tarayıcı önbelleği kullanılır (304)
+      const st = await one('SELECT COUNT(*) AS n, MAX(ts) AS t, TOTAL(sort) AS s, TOTAL(length(name) + length(cat) + length(thumb) + w + h) AS z FROM ktpl'), stamp = [st.n, st.t || 0, st.s, st.z].join('-');
+      if (url.searchParams.get('stamp')) return json(200, { stamp });
+      const et = 'W/"kt-' + stamp + '"';
+      if ((req.headers.get('if-none-match') || '').split(/\s*,\s*/).includes(et)) return new Response(null, { status: 304, headers: { ETag: et, 'Cache-Control': 'private, no-cache' } });
+      return json(200, await all('SELECT id,name,cat,thumb,w,h,ts,sort FROM ktpl ORDER BY sort DESC, ts DESC'), { ETag: et, 'Cache-Control': 'private, no-cache', 'X-Ktpl-Stamp': stamp });
+    }
     if ((r = p.match(/^\/api\/ktpl\/(k[a-f0-9]{16})$/))) {
       if (m === 'GET') { const x = await one('SELECT 1 AS x FROM ktpl WHERE id=?', r[1]); const o = x && await R2.get('ktpl/' + r[1] + '.json'); if (!o) throw fail(404, 'Bulunamadı'); return raw(cleanJson(await o.text())); }
       adm();
@@ -785,7 +792,11 @@ function App(req, env, ctx, url) {
   }
   /* HTML sayfaları: statik dosya deposundan; ETag/304 ve sıkıştırmayı Cloudflare yapar */
   async function page(file) {
-    const r = await asset(file, true), x = new Response(r.body, r);
+    // Sayfa ~10 MB: içerik özeti (yayın başına bir kez hesaplanır) ile ETag; değişmediyse 304 → her girişte 5-6 MB indirilmez
+    let et = PAGE_ET.get(file);
+    if (!et) { const r0 = await asset(file); if (r0.ok) { const buf = await r0.arrayBuffer(); const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join(''); et = 'W/"p-' + h + '"'; PAGE_ET.set(file, et); } }
+    if (et && (req.headers.get('if-none-match') || '').split(/\s*,\s*/).includes(et)) { const n = new Response(null, { status: 304 }); for (const [k, v] of Object.entries(SEC)) n.headers.set(k, v); n.headers.set('ETag', et); n.headers.set('Cache-Control', 'no-cache'); return n; }
+    const r = await asset(file), x = new Response(r.body, r); if (et) x.headers.set('ETag', et);
     for (const [k, v] of Object.entries(SEC)) x.headers.set(k, v);
     x.headers.set('Cache-Control', 'no-cache'); x.headers.set('Content-Type', 'text/html; charset=utf-8'); return x;
   }
@@ -814,7 +825,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.13.3-mau';
+const APP_VERSION = '1.13.4-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
@@ -902,6 +913,7 @@ const LIBS = new Set(['pdf-lib.min.js', 'jszip.min.js', 'pdfjs.classic.js', 'pdf
 /* Canlı birlikte düzenleme odası. Her öğe kendi anahtarında saklanır (e:<id>); sıra, zemin ve tuval boyutu "meta"da.
    Çakışma kuralı: öğe düzeyinde "son yazan kazanır" — iki kişi aynı öğeyi aynı anda değiştirirse sunucuya son ulaşan kalır.
    WebSocket "hibernation" ile çalışır: kimse yazmazken oda uyur, ücret işlemez. */
+const PAGE_ET = new Map();   // sayfa ETag'leri (yayın başına; yeni yayında yalıtım yenilenir)
 export class CollabRoom {
   constructor(ctx, env) { this.ctx = ctx; this.env = env; }
   async fetch(req) {

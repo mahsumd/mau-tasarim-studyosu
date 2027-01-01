@@ -150,7 +150,7 @@
     if (hu) { const b = hu.querySelector('b'), s = hu.querySelector('small'); const same = !!(b && s && b.textContent.trim() === s.textContent.trim()); if (hu.classList.contains('v3-same') !== same) hu.classList.toggle('v3-same', same); }
   }
   function loop() { try { ctxBar(); resizeMenu(); drawQa(); drawAp(); tplTools(); kurumItem(); headerTidy(); } catch (e) { } }
-  setInterval(loop, 160);
+  (function again() { setTimeout(() => { loop(); again(); }, document.hidden ? 2000 : document.body.classList.contains('lite') ? 600 : 160); })();   // hafif modda ve sekme arka plandayken seyrek
   addEventListener('resize', loop); document.addEventListener('scroll', loop, true);
 
   /* ---------- stil ---------- */

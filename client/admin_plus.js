@@ -253,6 +253,6 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
       applyFeat();
     } catch (e) { }
   }
-  setInterval(loop, 400); loop();
+  (function again() { setTimeout(() => { loop(); again(); }, document.hidden ? 2000 : document.body.classList.contains('lite') ? 1500 : 400); })();   // hafif modda ve sekme arka plandayken seyrek loop();
   window.madiAdminPlus = { xgo, adminEdit, FEAT, features: () => FE, loadMe, ask };
 })();

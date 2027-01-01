@@ -932,7 +932,7 @@
       const thumb = await renderThumb(it.d, 360);
       await api('PUT', '/ktpl/' + it.id, { name: it.name, cat: it.cat, w: Math.round(it.w), h: Math.round(it.h), thumb, d: it.d, sort: 1000 - (++n) });
     }
-    log('Tamamlandı: ' + n + ' şablon'); try { window.__mtpLoaded = 0; loadGallery(true); } catch (e) { }
+    log('Tamamlandı: ' + n + ' şablon'); try { window.__mtpLoaded = 0; KC = null; loadGallery(true); } catch (e) { }
     return n;
   }
 
@@ -944,9 +944,25 @@
   async function loadGallery(force) {
     if (!HM().CL || (!HM().CL.uid && !HM().CL.guest)) return; if (KT && !force) return render();
     if (loading) return loading;
-    loading = (async () => { try { KT = await api('GET', '/ktpl'); } catch (e) { KT = []; } loading = null; render(); renderEditor(); })();
+    loading = (async () => { let ch = true; try { const r = await ktplGet(!!force); ch = r.changed || !KT; KT = r.list; } catch (e) { if (!KT) KT = []; } loading = null; if (ch) { render(); renderEditor(); } })();
     return loading;
   }
+  /* Kurumsal şablon listesi tek yerden: önce küçük bir damga sorulur, liste yalnız değiştiyse yeniden indirilir (≈3 MB).
+     Ana sayfa, editör paneli ve kurum modülü aynı önbelleği kullanır. */
+  let KC = null, KS = '', KP = null;
+  function ktplGet(force) {
+    if (KP) return KP;
+    KP = (async () => {
+      try {
+        if (KC && !force) return { list: KC, changed: false };
+        if (KC) { const s = await api('GET', '/ktpl?stamp=1'); if (s && s.stamp === KS) return { list: KC, changed: false }; }
+        const r = await fetch('/api/ktpl', { credentials: 'same-origin', headers: { 'X-Requested-With': 'studyo' } }); if (!r.ok) throw new Error('Şablonlar alınamadı');
+        KS = r.headers.get('X-Ktpl-Stamp') || ''; KC = await r.json(); return { list: KC, changed: true };
+      } finally { KP = null; }
+    })();
+    return KP;
+  }
+  window.madiKtpl = { get: f => ktplGet(f).then(r => r.list), invalidate: () => { KC = null; KS = ''; } };
   async function openK(t) {
     try { say('Şablon açılıyor…'); const rec = await api('GET', '/ktpl/' + t.id); if (!rec || !rec.d) throw new Error('Şablon okunamadı'); const d = rec.d; d.tpl = null; HM().openProject({ id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: t.name, d }); try { if (window.__madiHome && window.__madiHome.hide) window.__madiHome.hide(); } catch (e) { } }
     catch (e) { say(e.message); }
@@ -1116,11 +1132,11 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
   let last = 0;
   function loop() {
     try {
-      const c = HM().CL; if (c && (c.uid || c.guest) && Date.now() - last > 120000) { last = Date.now(); loadGallery(true); }
+      const c = HM().CL; if (c && (c.uid || c.guest) && !document.hidden && Date.now() - last > (document.body.classList.contains('lite') ? 600000 : 120000)) { last = Date.now(); loadGallery(true); }
       if (KT) { if (!$id('tpPro') && document.body.classList.contains('home-open')) render(); if (!$id('tpProEd') && $id('pane-templates')) renderEditor(); }
       adminCard();
     } catch (e) { }
   }
-  setInterval(loop, 700); loop();
+  (function again() { setTimeout(() => { loop(); again(); }, document.hidden ? 2000 : document.body.classList.contains('lite') ? 2000 : 700); })();   // hafif modda ve sekme arka plandayken seyrek loop();
   window.madiTplPro = { upcoming, T, IMGS, F, P, L, Builder, buildAll, buildOne, publishAll, renderThumb, loadGallery, placeholder, kid, fontsReady, stockMap };
 })();

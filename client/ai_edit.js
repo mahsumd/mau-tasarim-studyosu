@@ -261,7 +261,7 @@
     if (bar.style.left !== L) bar.style.left = L; if (bar.style.width !== w + 'px') bar.style.width = w + 'px'; if (bar.style.top !== T) bar.style.top = T;
   }
   addEventListener('resize', () => { if (bar && !bar.hidden) place(); });
-  setInterval(tick, 700); setTimeout(tick, 1500);
+  (function again() { setTimeout(() => { tick(); again(); }, document.hidden ? 2000 : document.body.classList.contains('lite') ? 2000 : 700); })();   // hafif modda ve sekme arka plandayken seyrek setTimeout(tick, 1500);
 
   const css = document.createElement('style'); css.id = 'madiAiEditCss';
   css.textContent = `
