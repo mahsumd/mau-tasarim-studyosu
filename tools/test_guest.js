@@ -21,12 +21,20 @@ const H = { 'content-type': 'application/json', 'x-requested-with': 'studyo' };
     ok('misafir sunucuya kayıt yazamaz (401)', it.status === 401, it.status);
     const co = await fetch(U + '/api/collab', { method: 'POST', headers: H, body: '{}' }); ok('canlı birlikte düzenleme giriş ister (401)', co.status === 401, co.status);
     const ad = await fetch(U + '/api/admin/overview'); ok('yönetim uçları misafire kapalı', ad.status === 401 || ad.status === 403, ad.status);
+    // yönetici bir kurumsal (premium) şablon yayınlar → misafir görmeli
+    const lg = await fetch(U + '/api/login', { method: 'POST', headers: H, body: JSON.stringify({ email: 'admin@test.com', password: 'Test12345!' }) }); const ck = (lg.headers.get('set-cookie') || '').split(';')[0];
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const pk = await fetch(U + '/api/ktpl/k0123456789abcdef', { method: 'PUT', headers: { ...H, cookie: ck }, body: JSON.stringify({ name: 'Misafir Görsün Şablonu', cat: 'Duyuru', w: 1080, h: 1350, thumb: PNG, d: { els: [{ id: 'a', type: 'text', text: 'Merhaba' }], bg: '#fff' } }) });
+    ok('yönetici kurumsal şablon yayınladı', pk.status === 200, pk.status);
+    const kl = await (await fetch(U + '/api/ktpl')).json(); ok('misafir kurumsal şablon listesini alır', Array.isArray(kl) && kl.length === 1, JSON.stringify(kl).slice(0, 120));
     // arayüz: giriş ekranı zorla açılmaz
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     const P = await ctx.newPage(); P.on('pageerror', e => errs.push(String(e)));
     await P.goto(U + '/'); await P.evaluate(() => localStorage.setItem('madi_tour_v1', '1')); await P.reload();
     await P.waitForSelector('#hv2Start', { timeout: 20000 }); await P.waitForTimeout(1500);
     ok('giriş ekranı zorla açılmaz, ana sayfa görünür', await P.evaluate(() => !document.getElementById('hAuth') && document.body.classList.contains('home-open')));
+    await P.waitForSelector('#tpPro', { timeout: 8000 }).catch(() => { });
+    ok('misafir ana sayfada kurumsal/premium şablonları görür', await P.evaluate(() => !!document.getElementById('tpPro') && /Misafir Görsün Şablonu/.test(document.getElementById('tpPro').textContent)));
     ok('kullanıcı köşesinde "Misafir · Giriş yap"', await P.evaluate(() => { const h = document.querySelector('.hu'); return h && /Misafir/.test(h.textContent) && /Giriş yap/.test(h.textContent); }));
     await P.screenshot({ path: '/tmp/rend/guest_home.png' });
     // misafir tasarım yapar, kaydedilir

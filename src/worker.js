@@ -814,7 +814,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.13.2-mau';
+const APP_VERSION = '1.13.3-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */

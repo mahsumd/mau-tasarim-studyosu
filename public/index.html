@@ -9667,7 +9667,7 @@ const RAM = {"logoW": [700, 373], "logoMaroon": [700, 373], "logoMauve": [700, 3
     if (ch) { try { await refreshProjects(); await refreshTemplates(); } catch (e) { } renderProjs(); }
   }
   async function pullTemplates() {
-    if (!CL.api || !CL.uid) return; let ch = false;
+    if (!CL.api || (!CL.uid && !CL.guest)) return; let ch = false;
     try {
       const t = await api('GET', '/tpl'), remote = new Map(t.over.map(x => [x.key, x])), local = await raw.allO();
       for (const [k, m] of remote) { const l = local.find(x => x.key === k); if (l && (l.t || 0) >= (m.updated || 0)) continue; const rec = await api('GET', '/tpl/' + sk2(k)); if (rec) { await raw.putO(rec); ch = true; } }
@@ -10260,7 +10260,7 @@ const RAM = {"logoW": [700, 373], "logoMaroon": [700, 373], "logoMauve": [700, 3
   window.__madiHome = { api, CL, IDB, impersonate, flushNow, wipeLocal, hide, openProject: r => openProject(r), CATS, stockStale: () => { stockT = 0; } };   // Yönetim Konsolu köprüsü
   const cvs = (im, max) => { const s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c; };
   async function stockPull() {
-    if (!CL.api || !CL.uid) return;
+    if (!CL.api || (!CL.uid && !CL.guest)) return;
     try { const L = await api('GET', '/stock'); SC.length = BASE_N; L.forEach(x => SC.push([x.name, x.cat, (x.name + ' ' + x.cat + ' ortak yönetici').toLocaleLowerCase('tr-TR'), null, x])); } catch (e) { }
     stockT = Date.now();
   }
@@ -13264,14 +13264,14 @@ html.mda-open,html.mda-open body{overflow:hidden}
   /* ---------- kurumsal şablonlar (ana sayfa) ---------- */
   let KT = [];
   async function loadKtpl() {
-    const c = CL(); if (!c.api || !c.uid) { renderKtpl(); return; }
+    const c = CL(); if (!c.api || (!c.uid && !c.guest)) { renderKtpl(); return; }
     try { KT = await api('GET', '/ktpl'); } catch (e) { KT = []; }
     renderKtpl();
   }
   function renderKtpl() {
     const H = document.getElementById('home'), tpl = H && H.querySelector('#hTpl'); if (!tpl) return;
     let sec = H.querySelector('#hKt'); const c = CL();
-    if (!c.uid || (!KT.length && !isAdmin())) { if (sec) sec.remove(); return; }
+    if ((!c.uid && !c.guest) || (!KT.length && !isAdmin())) { if (sec) sec.remove(); return; }
     if (!sec) { sec = document.createElement('section'); sec.id = 'hKt'; tpl.parentNode.insertBefore(sec, tpl); }
     const cats = [...new Set(KT.map(t => t.cat || 'Genel'))];
     sec.innerHTML = `<div class="sh"><h2>${esc(label())} Kurumsal Şablonları</h2><small class="mku-n">${KT.length} şablon${cats.length > 1 ? ' · ' + cats.map(esc).join(' · ') : ''}</small></div>` +
@@ -13456,7 +13456,7 @@ html.mda-open,html.mda-open body{overflow:hidden}
     try { if (!localStorage.getItem('ssBrand') && ORG.palette.length) { const P = ORG.palette.map(x => x.c), dk = P.find(c => rgb(c).reduce((s, v) => s + v, 0) < 200) || '#1f2937', lt = P.find(c => rgb(c).reduce((s, v) => s + v, 0) > 690) || '#ffffff'; localStorage.setItem('ssBrand', JSON.stringify({ c: [P[0], P[1] || P[0], P[2] || P[0], dk, lt], font: ORG.fonts[0] || 'Montserrat', logo: logoUrl() })); } } catch (e) { }
     try { await (CL().ready || HM().CL && HM().CL.ready); } catch (e) { }
     filterFonts(); loadKtpl();
-    new MutationObserver(() => { if (!document.getElementById('hKt') && CL().uid && (KT.length || isAdmin())) renderKtpl(); }).observe(document.getElementById('home') || document.body, { childList: true, subtree: false });
+    new MutationObserver(() => { if (!document.getElementById('hKt') && (CL().uid || CL().guest) && (KT.length || isAdmin())) renderKtpl(); }).observe(document.getElementById('home') || document.body, { childList: true, subtree: false });
   }
   window.madiKurum = { ORG, admin: adminSection, reload: loadKtpl, enforce, baseline, _nearest: nearest };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
@@ -16055,7 +16055,7 @@ html.f-off-ai #v3Crit,html.f-off-ai #hv2Start .hv2-ask .hv2-sp,html.f-off-ai #v3
   const fmtOf = t => { const r = t.w / Math.max(1, t.h); return r > 2.2 ? 'banner' : r > 1.25 ? 'yatay' : r > 0.95 ? 'kare' : r > 0.66 ? 'dikey' : 'hikaye'; };
   const FMTN = { '': 'Tüm biçimler', dikey: 'Dikey', kare: 'Kare', hikaye: 'Hikâye', yatay: 'Yatay', banner: 'Manşet' };
   async function loadGallery(force) {
-    if (!HM().CL || !HM().CL.uid) return; if (KT && !force) return render();
+    if (!HM().CL || (!HM().CL.uid && !HM().CL.guest)) return; if (KT && !force) return render();
     if (loading) return loading;
     loading = (async () => { try { KT = await api('GET', '/ktpl'); } catch (e) { KT = []; } loading = null; render(); renderEditor(); })();
     return loading;
@@ -16229,7 +16229,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
   let last = 0;
   function loop() {
     try {
-      const c = HM().CL; if (c && c.uid && Date.now() - last > 120000) { last = Date.now(); loadGallery(true); }
+      const c = HM().CL; if (c && (c.uid || c.guest) && Date.now() - last > 120000) { last = Date.now(); loadGallery(true); }
       if (KT) { if (!$id('tpPro') && document.body.classList.contains('home-open')) render(); if (!$id('tpProEd') && $id('pane-templates')) renderEditor(); }
       adminCard();
     } catch (e) { }

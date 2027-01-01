@@ -942,7 +942,7 @@
   const fmtOf = t => { const r = t.w / Math.max(1, t.h); return r > 2.2 ? 'banner' : r > 1.25 ? 'yatay' : r > 0.95 ? 'kare' : r > 0.66 ? 'dikey' : 'hikaye'; };
   const FMTN = { '': 'Tüm biçimler', dikey: 'Dikey', kare: 'Kare', hikaye: 'Hikâye', yatay: 'Yatay', banner: 'Manşet' };
   async function loadGallery(force) {
-    if (!HM().CL || !HM().CL.uid) return; if (KT && !force) return render();
+    if (!HM().CL || (!HM().CL.uid && !HM().CL.guest)) return; if (KT && !force) return render();
     if (loading) return loading;
     loading = (async () => { try { KT = await api('GET', '/ktpl'); } catch (e) { KT = []; } loading = null; render(); renderEditor(); })();
     return loading;
@@ -1116,7 +1116,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
   let last = 0;
   function loop() {
     try {
-      const c = HM().CL; if (c && c.uid && Date.now() - last > 120000) { last = Date.now(); loadGallery(true); }
+      const c = HM().CL; if (c && (c.uid || c.guest) && Date.now() - last > 120000) { last = Date.now(); loadGallery(true); }
       if (KT) { if (!$id('tpPro') && document.body.classList.contains('home-open')) render(); if (!$id('tpProEd') && $id('pane-templates')) renderEditor(); }
       adminCard();
     } catch (e) { }
