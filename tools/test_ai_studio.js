@@ -19,7 +19,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok('sunucu 4+ konsept döndürür, yerleşim/palet beyaz listede', r.concepts && r.concepts.length === 5 && r.concepts.every(c => c.layout && c.palette), JSON.stringify(r).slice(0, 300));
     const bad = r.concepts[4];
     ok('geçersiz yerleşim/palet/HTML/fotoğraf temizlenir', bad.layout === 'editorial' && bad.palette === 'bordo' && !/[<>]/.test(bad.title) && bad.photo === '', JSON.stringify(bad));
-    ok('kütüphane fotoğrafı ve yeni görsel tarifi korunur', r.concepts[0].photo === 'stock:salon' && /^new:portrait/.test(r.concepts[2].photo));
+    ok('yeni görsel tarifi korunur; konuşmacı portresi asla istenmez (photo boş)', /^new:cinematic/.test(r.concepts[0].photo) && r.concepts[2].layout === 'speaker' && r.concepts[2].photo === '', JSON.stringify(r.concepts[2]));
     const e400 = await P.evaluate(async () => (await fetch('/api/ai/design', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'studyo' }, body: JSON.stringify({ text: '' }) })).status);
     ok('boş istek 400', e400 === 400);
     // arayüz: Hızlı Başlat → yeni stüdyo
@@ -38,6 +38,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await P.click('.aid-c[data-i="0"] [data-new]'); await P.waitForFunction(() => !document.querySelector('.aid-c[data-i="0"] [data-new]').disabled, null, { timeout: 30000 });
     const ai2 = await P.evaluate(async () => (await fetch('/__ai')).json());
     ok('"Yeni özel fotoğraf" FLUX.2 ile o konsepte görsel üretir', ai2.calls.filter(c => /flux-2/.test(c)).length === 2);
+    ok('konuşmacı konseptinde yer tutucu siluet, yüz üretilmez; "yeni fotoğraf" düğmesi yok', await P.evaluate(() => { const c = document.querySelector('.aid-c[data-i="2"]'); return !c.querySelector('[data-new]'); }));
+    // eleştiriye göre iyileştir
+    await P.waitForSelector('.aid-c[data-i="1"] [data-imp]:not([hidden])');
+    const aiB = (await P.evaluate(async () => (await fetch('/__ai')).json())).calls.length;
+    await P.click('.aid-c[data-i="1"] [data-imp]'); await P.waitForFunction(() => /sürüm 2/.test(document.querySelector('.aid-c[data-i="1"] .aid-m b').textContent) && /→/.test(document.querySelector('.aid-c[data-i="1"] [data-sc]').textContent), null, { timeout: 30000 });
+    const iv = await P.evaluate(async () => ({ t: document.querySelector('.aid-c[data-i="1"] .aid-m b').textContent, sc: document.querySelector('.aid-c[data-i="1"] [data-sc]').textContent, calls: (await (await fetch('/__ai')).json()).calls }));
+    ok('"Önerilere göre iyileştir": eleştiri sanat yönetmenine gider, yeni sürüm çizilir ve yeniden puanlanır', /sürüm 2/.test(iv.t) && /72 → 72/.test(iv.sc) && iv.calls.length >= aiB + 2, JSON.stringify(iv).slice(0, 300));
     // editörde aç
     await P.click('.aid-c[data-i="3"] .aid-a .p'); await P.waitForFunction(() => !document.body.classList.contains('home-open'), null, { timeout: 10000 }); await P.waitForTimeout(800);
     const ed = await P.evaluate(() => { const d = captureDesign(); return { title: d.title, n: d.els.length, txt: d.els.filter(e => e.type === 'text').map(e => e.text).join('|') }; });

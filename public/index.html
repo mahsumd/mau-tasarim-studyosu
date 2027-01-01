@@ -16219,7 +16219,9 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
   const PHOTO_NEED = ['editorial', 'split', 'speaker', 'duotone', 'anma', 'arch', 'slideCover', 'thumb', 'banner', 'badge'];
   const PHOTO_OPT = ['elegant', 'quote', 'kandil', 'stat', 'checklist', 'minimal'];
   const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  const MAX_NEW = 2;   // bir turda en çok kaç özgün FLUX görseli üretilir (kota dostu)
+  const MAX_NEW = 2;
+  const PEOPLE = ['speaker', 'badge'];   // gerçek kişi yüzü asla üretilmez: yer tutucu siluet konur
+  const AVATAR = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><rect width="600" height="600" fill="#d4d4d8"/><circle cx="300" cy="235" r="110" fill="#a1a1aa"/><path d="M90,600 C100,440 190,375 300,375 C410,375 500,440 510,600 Z" fill="#a1a1aa"/><text x="300" y="540" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#52525b" text-anchor="middle">FOTOĞRAF EKLEYİN</text></svg>');   // bir turda en çok kaç özgün FLUX görseli üretilir (kota dostu)
 
   let AIST = null; const aiOn = async () => { if (!AIST) { try { AIST = await api('GET', '/ai'); } catch (e) { AIST = { on: false }; } } return !!AIST.on; };
 
@@ -16243,6 +16245,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     return { lay, c };
   }
 
+  const btns = it => (PHOTO_NEED.concat(PHOTO_OPT).includes(it.lay) && !PEOPLE.includes(it.lay) ? `<button type="button" data-new="${it.i}">↻ Yeni özel fotoğraf</button>` : '') + `<button type="button" data-imp="${it.i}" hidden>✨ Önerilere göre iyileştir</button>`;
   /* ----- pencere ----- */
   let cur = null;
   async function open(text, fmtHint) {
@@ -16265,7 +16268,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     const $ = s => m.querySelector(s), close = () => { m.remove(); cur = null; document.removeEventListener('keydown', kd, true); };
     const kd = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }; document.addEventListener('keydown', kd, true);
     $('[data-t]').value = String(text || '').trim();
-    const quota = () => { if (!AIST) return; const u = AIST.used || {}; $('[data-q]').textContent = `Bugün: metin ${u.text || 0}/${AIST.textDay} · görsel ${u.image || 0}/${AIST.imageDay}`; };
+    const quota = () => { if (!AIST) return; const u = AIST.used || {}; $('[data-q]').textContent = AIST.admin ? `Bugün: metin ${u.text || 0} · görsel ${u.image || 0} (yönetici: sınırsız)` : `Bugün kalan: metin ${Math.max(0, AIST.textDay - (u.text || 0))}/${AIST.textDay} · görsel ${Math.max(0, AIST.imageDay - (u.image || 0))}/${AIST.imageDay}`; };
     quota();
     let run = 0, items = [];
     m.addEventListener('mousedown', e => { if (e.target === m) close(); });
@@ -16275,6 +16278,8 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
       if (e.target.closest('[data-go]')) return go();
       const op = e.target.closest('[data-op]'), nw = e.target.closest('[data-new]');
       if (nw) { const it = items[+nw.dataset.new]; if (it) { nw.disabled = true; nw.textContent = 'Fotoğraf üretiliyor…'; try { await newPhoto(it); await draw(it); } catch (er) { say(er.message, 5000); } nw.disabled = false; nw.textContent = '↻ Yeni özel fotoğraf'; refreshQuota(); } return; }
+      const imp = e.target.closest('[data-imp]');
+      if (imp) { const it = items[+imp.dataset.imp]; if (it) { imp.disabled = true; imp.textContent = 'Sanat yönetmeni iyileştiriyor…'; try { await improve(it); } catch (er) { say(er.message, 5000); } imp.disabled = false; imp.textContent = '✨ Önerilere göre iyileştir'; refreshQuota(); } return; }
       if (op) { const it = items[+op.dataset.op]; if (it && it.d) { close(); openInEditor(it); } }
     });
     const refreshQuota = async () => { try { AIST = await api('GET', '/ai'); quota(); } catch (e) { } };
@@ -16290,14 +16295,15 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
       items = r.concepts.map((cn, i) => ({ i, cn, fmt, ...normalize(cn), src: null, stock, brief: t }));
       g.innerHTML = items.map(it => `<article class="aid-c" data-i="${it.i}"><button type="button" class="aid-pv" data-op="${it.i}" aria-label="${esc(it.cn.name || it.cn.title)} tasarımını editörde aç"><span class="aid-ph"><i class="aid-sp"></i></span></button>
         <div class="aid-m"><b>${esc(it.cn.name || 'Konsept ' + (it.i + 1))}</b><em data-sc></em></div><p class="aid-w">${esc(it.cn.why || '')}</p><p class="aid-cr" data-cr></p>
-        <div class="aid-a"><button type="button" class="p" data-op="${it.i}">Editörde aç</button>${PHOTO_NEED.concat(PHOTO_OPT).includes(it.lay) ? `<button type="button" data-new="${it.i}">↻ Yeni özel fotoğraf</button>` : ''}</div></article>`).join('');
+        <div class="aid-a"><button type="button" class="p" data-op="${it.i}">Editörde aç</button>${btns(it)}</div></article>`).join('');
       st.innerHTML = '<i class="aid-sp"></i> Konseptler kuruluyor…';
       // fotoğrafları çöz: kütüphane → anında; "new:" → en çok MAX_NEW tanesi FLUX.2 ile
       let nNew = 0; const wantNew = $('[data-nw]').checked;
       items.forEach(it => { const ph = it.cn.photo || ''; const need = PHOTO_NEED.includes(it.lay), opt = PHOTO_OPT.includes(it.lay); if (!need && !(opt && ph)) return; it.usesPhoto = true;
         if (/^stock:/.test(ph) && stock[ph.slice(6)]) it.src = stock[ph.slice(6)];
-        else if (/^new:/.test(ph) && wantNew && nNew < MAX_NEW) { it.newPrompt = ph.slice(4); nNew++; it.src = stock[nearestStock(ph + ' ' + it.cn.title)] || null; }
-        else { const k = it.lay === 'speaker' || it.lay === 'badge' ? 'portre1' : nearestStock(ph + ' ' + it.cn.title + ' ' + it.brief); it.src = stock[k] || null; } });
+        else if (/^new:/.test(ph) && wantNew && nNew < MAX_NEW && !PEOPLE.includes(it.lay)) { it.newPrompt = ph.slice(4); nNew++; it.src = stock[nearestStock(ph + ' ' + it.cn.title)] || null; }
+        else { const k = nearestStock(ph + ' ' + it.cn.title + ' ' + it.brief); it.src = stock[k] || null; }
+        if (PEOPLE.includes(it.lay)) { it.src = AVATAR; it.newPrompt = null; } });
       for (const it of items) { if (my !== run) return; await draw(it); }
       st.innerHTML = nNew ? `<i class="aid-sp"></i> ${nNew} konsept için FLUX.2 ile özel fotoğraf üretiliyor…` : '';
       const jobs = [];
@@ -16325,12 +16331,21 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
       it.thumb = await TP().renderThumb(it.d, 560);
       const c = card(it); if (!c) return; const pv = c.querySelector('.aid-pv'); pv.innerHTML = `<img src="${it.thumb}" alt="${esc(it.cn.title)} önizleme">`;
     }
+    async function improve(it) {
+      const prevScore = it.score, r = await api('POST', '/ai/design', { text: it.brief, fmt: it.fmt, photos: lib(), revise: { concept: it.cn, critique: it.critText || '' } });
+      const cn = r.concepts[0]; if (!cn) throw new Error('İyileştirme alınamadı');
+      const keepSrc = it.src; Object.assign(it, { cn, ...normalize(cn), score: null, prev: prevScore, v: (it.v || 1) + 1 });
+      it.usesPhoto = PHOTO_NEED.includes(it.lay) || (PHOTO_OPT.includes(it.lay) && !!cn.photo);
+      it.src = PEOPLE.includes(it.lay) ? AVATAR : (/^stock:/.test(cn.photo || '') && it.stock[cn.photo.slice(6)]) || (keepSrc !== AVATAR && keepSrc) || it.stock[nearestStock((cn.photo || '') + ' ' + cn.title)] || null;
+      const c = card(it); c.querySelector('.aid-m b').textContent = (cn.name || 'Konsept') + ' · sürüm ' + it.v; c.querySelector('.aid-w').textContent = cn.why || ''; c.querySelector('[data-cr]').textContent = '';
+      await draw(it); if ($('[data-cr]').checked) await critique(it);
+    }
     async function critique(it) {
       if (!it.thumb) return; const c = card(it); c.querySelector('[data-sc]').innerHTML = '<i class="aid-sp s"></i>';
       const texts = it.d.els.filter(e => e.type === 'text').map(e => e.text).join(' | ').slice(0, 1400);
-      const r = await api('POST', '/ai/critique', { image: it.thumb, w: Math.round(it.d.cw), h: Math.round(it.d.ch), purpose: it.brief.slice(0, 190), texts });
-      it.score = r.puan; c.querySelector('[data-sc]').textContent = r.puan; c.querySelector('[data-sc]').title = 'Görme modelinin puanı (100 üzerinden)';
-      const top = (r.sorunlar || [])[0]; c.querySelector('[data-cr]').innerHTML = esc(r.ozet || '') + (top ? `<span>Öneri: ${esc(top.oneri || top.sorun)}</span>` : '');
+      const r = await api('POST', '/ai/critique', { image: it.thumb, w: Math.round(it.d.cw), h: Math.round(it.d.ch), purpose: it.brief.slice(0, 150) + (PEOPLE.includes(it.lay) ? ' (konuşmacı fotoğrafı bilerek boş bırakılmış yer tutucudur; değerlendirme dışı tut)' : ''), texts });
+      it.score = r.puan; it.critText = [r.ozet].concat((r.sorunlar || []).map(x => x.sorun + ' → ' + x.oneri)).join(' | '); c.querySelector('[data-sc]').textContent = (it.prev != null ? it.prev + ' → ' : '') + r.puan; c.querySelector('[data-sc]').title = 'Görme modelinin puanı (100 üzerinden)';
+      const top = (r.sorunlar || [])[0]; c.querySelector('[data-cr]').innerHTML = esc(r.ozet || '') + (top ? `<span>Öneri: ${esc(top.oneri || top.sorun)}</span>` : ''); const ib = c.querySelector('[data-imp]'); if (ib) ib.hidden = !(r.sorunlar || []).length;
     }
     setTimeout(() => { const ta = $('[data-t]'); ta.focus(); if (ta.value.trim().length >= 6) go(); }, 30);
     return m;
