@@ -82,8 +82,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await P.fill('#aiEditBar [data-fk="n"]', 'Tarih kesinleşince güncellenecek'); await P.click('#aiEditBar [data-mok]'); await P.waitForTimeout(300);
     ok('"Not ekle" ekip notu ekler (tasarıma basılmaz)', await P.evaluate(n => state.notes.length === n + 1 && /kesinleşince/.test(state.notes[state.notes.length - 1].text), n0));
     await P.click('#aiEditBar [data-sug]'); await P.evaluate(() => [...document.querySelectorAll('#aiEditBar [data-si]')].find(b => /QR/.test(b.textContent)).click());
-    await P.fill('#aiEditBar [data-fk="u"]', 'kayit.artuklu.edu.tr'); await P.click('#aiEditBar [data-mok]'); await P.waitForTimeout(300);
-    ok('"QR ekle" sağ alta QR kod koyar', await P.evaluate(() => { const q = state.elements.find(e => e.type === 'qr'); return !!q && q.data === 'https://kayit.artuklu.edu.tr' && q.x > state.canvas.width / 2 && q.y > state.canvas.height / 2; }));
+    await P.fill('#aiEditBar [data-fk="u"]', 'kayit.artuklu.edu.tr'); await P.click('#aiEditBar [data-mok]'); await P.waitForFunction(() => state.elements.some(e => e.qr || e.type === 'qr'), null, { timeout: 8000 }).catch(() => { });
+    ok('"QR ekle" şık QR kodu yazılara binmeden ekler', await P.evaluate(() => { const q = state.elements.find(e => e.qr || e.type === 'qr'); if (!q) return false; const over = state.elements.filter(t => t.type === 'text' && Math.abs(t.x - q.x) < (t.width + q.width) / 2 && Math.abs(t.y - q.y) < (t.height + q.height) / 2); return (q.qr || q.data) === 'https://kayit.artuklu.edu.tr' && !over.length && q.x + q.width / 2 <= state.canvas.width; }));
     // seçime göre
     await P.evaluate(() => { const t = state.elements.find(e => e.type === 'text' && /Mezopotamya/.test(e.text)); selectElement(t.id); });
     await P.click('#aiEditBar [data-sug]'); await P.waitForTimeout(300);

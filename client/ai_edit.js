@@ -117,19 +117,24 @@
     const els = state.elements, W = state.canvas.width, H = state.canvas.height, tx = els.filter(e => e.type === 'text').map(e => String(e.text || '')).join(' \n ');
     const photos = els.filter(e => (e.type === 'photo' || e.type === 'image') && !/logo/i.test(e.name || '') && !/^logo_/.test(e.id)).sort((a, b) => b.width * b.height - a.width * a.height);
     const lo = tx.toLocaleLowerCase('tr-TR');
-    return { W, H, tx, event: RX.event.test(lo), date: RX.date.test(lo), speaker: RX.speaker.test(lo), qr: els.some(e => e.type === 'qr'), logo: els.some(e => /logo/i.test(e.name || '') || /^logo_/.test(e.id)), photo: photos[0] || null, notes: (state.notes || []).length, title: (els.filter(e => e.type === 'text').sort((a, b) => b.fontSize - a.fontSize)[0] || {}).text || '' };
+    return { W, H, tx, event: RX.event.test(lo), date: RX.date.test(lo), speaker: RX.speaker.test(lo), qr: els.some(e => e.type === 'qr' || e.qr), logo: els.some(e => /logo/i.test(e.name || '') || /^logo_/.test(e.id)), photo: photos[0] || null, notes: (state.notes || []).length, title: (els.filter(e => e.type === 'text').sort((a, b) => b.fontSize - a.fontSize)[0] || {}).text || '' };
   }
   const F = (k, label, ph, v) => ({ k, label, ph, v });
+  const MP = () => window.madiPro || null;
   function suggestions(sel) {
     const c = context(), L = [];
     if (sel && sel.type === 'text') {
       L.push({ i: '✂️', t: 'Kısalt', run: 'Seçili metni anlamını koruyarak kısalt' }, { i: '⚡', t: 'Daha çarpıcı yaz', run: 'Seçili metni daha çarpıcı ve akılda kalıcı yeniden yaz, uzunluğu koru' },
         { i: '🔠', t: 'Büyüt ve kalınlaştır', run: 'Seçili metni belirgin biçimde büyüt ve kalınlaştır' }, { i: '🌐', t: 'İngilizceye çevir', run: 'Seçili metni doğal İngilizceye çevir' },
+        { i: '〰️', t: 'Metni kavisli yap', form: [F('k', 'Kavis (−100 aşağı … 100 yukarı)', 'örn. 40', '40')], act: v => { const k = Math.max(-100, Math.min(100, parseInt(v.k, 10) || 0)); sel.fx = Object.assign({}, sel.fx || {}, { curve: k }); commit(k ? 'Metin kavislendi (' + k + ')' : 'Kavis kaldırıldı'); } },
         { i: '🎨', t: 'Rengini değiştir', form: [F('c', 'Hangi renk?', 'örn. altın sarısı, MAÜ bordo')], run: v => 'Seçili metnin rengini ' + v.c + ' yap; zeminde okunur kalsın' });
     } else if (sel && (sel.type === 'photo' || sel.type === 'image')) {
       L.push({ i: '🖼️', t: 'Fotoğrafı yapay zekâyla değiştir', form: [F('p', 'Yeni fotoğrafta ne olsun?', 'örn. gün batımında Mardin taş evleri', '')], act: v => photoSwap(sel, v.p) },
         { i: '⭕', t: 'Yuvarlak kırp', act: () => { const s = Math.min(sel.width, sel.height); Object.assign(sel, { shape: 'circle', width: s, height: s, ar: 1 }); commit('Fotoğraf yuvarlak kırpıldı'); } },
         { i: '🔲', t: 'Köşeleri yuvarlat', act: () => { sel.shape = 'rounded'; commit('Köşeler yuvarlatıldı'); } });
+      if (MP()) L.push({ i: '✂️', t: 'Arka planı kaldır', act: () => MP().removeBg(sel).catch(() => { }) }, { i: '🪄', t: 'Nesne sil (fırçayla)', act: () => MP().eraseDialog(sel) },
+        { i: '🎯', t: 'Akıllı kırp', act: () => MP().smartCrop(sel).catch(() => { }) }, { i: '🔎', t: 'Yapay zekâyla büyüt (netleştir)', act: () => MP().upscale(sel).catch(() => { }) },
+        { i: '🎨', t: 'Renkleri bu fotoğrafa uyarla', act: () => MP().paletteFromPhoto(sel).catch(() => { }) });
     } else if (sel && (sel.type === 'svglayer' || sel.type === 'shape')) {
       L.push({ i: '🎨', t: 'Rengini değiştir', form: [F('c', 'Hangi renk?', 'örn. lacivert, altın')], run: v => 'Seçili şeklin rengini ' + v.c + ' yap' });
     }
@@ -138,8 +143,11 @@
     else L.push({ i: '🖼️', t: 'Fotoğraf ekle', act: () => { try { addPhoto('rect'); say('Fotoğraf çerçevesi eklendi: içine görsel sürükleyin ya da seçip “Fotoğrafı yapay zekâyla değiştir”i kullanın', 6000); } catch (e) { } } });
     L.push({ i: '✏️', t: 'Metin ekle', form: [F('x', 'Eklenecek metin', 'örn. Katılım ücretsizdir')], run: v => 'Şu metni tasarıma uygun yere, mevcut stile uyumlu ve okunur biçimde ekle: "' + v.x + '". Diğer öğelerle çakıştırma.' });
     if (!c.date && (c.event || c.speaker)) L.push({ i: '📅', t: 'Tarih, saat ve yer ekle', form: [F('d', 'Tarih', 'örn. 14 Mart 2027'), F('s', 'Saat', 'örn. 14.00'), F('y', 'Yer', 'örn. Kongre Merkezi')], run: v => 'Tasarıma etkinlik bilgisi ekle (ekle): ' + [v.d && 'tarih ' + v.d, v.s && 'saat ' + v.s, v.y && 'yer ' + v.y].filter(Boolean).join(', ') + '. Başlığın altına, okunur ve düzenli yerleştir.' });
-    if (!c.qr) L.push({ i: '🔳', t: c.event ? 'Kayıt için QR ekle' : 'QR kod ekle', form: [F('u', 'Bağlantı', 'örn. kayit.artuklu.edu.tr', 'https://www.artuklu.edu.tr')], act: v => qr(v.u) });
+    if (!c.qr) L.push({ i: '🔳', t: c.event ? 'Kayıt için QR ekle' : 'QR kod ekle', form: [F('u', 'Bağlantı', 'örn. kayit.artuklu.edu.tr', 'https://www.artuklu.edu.tr')], act: v => MP() ? MP().styledQr(v.u).catch(() => qr(v.u)) : qr(v.u) });
     if (!c.logo) L.push({ i: '🏛️', t: 'MAÜ logosunu ekle', act: () => logo() });
+    if (MP()) { if (c.photo) L.push({ i: '🎨', t: 'Renkleri fotoğrafa uyarla', act: () => MP().paletteFromPhoto().catch(() => { }) });
+      L.push({ i: '👁️', t: 'Okunurluğu düzelt (kontrast)', act: () => MP().fixContrast().catch(() => { }) }, { i: '🔤', t: 'Yazı tipi eşleştir', act: () => MP().fontPairDialog() });
+      if (c.photo) L.push({ i: '🎯', t: 'Fotoğrafları akıllı kırp', act: () => MP().smartCropAll().catch(() => { }) }); }
     L.push({ i: '📝', t: 'Not ekle', form: [F('n', 'Not (ekip için, tasarımda görünmez)', 'örn. Tarih kesinleşince güncellenecek')], act: v => note(v.n) });
     L.push({ i: '🔍', t: 'Tasarımı değerlendir', act: () => { const b = document.getElementById('v3Crit'); if (b) b.click(); else if (window.madiPlus && madiPlus.critiqueDialog) madiPlus.critiqueDialog(); } });
     return L;

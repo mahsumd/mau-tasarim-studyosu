@@ -12,6 +12,8 @@
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "madi-dosyalar" }],
   // Cloudflare Workers AI (ücretsiz plan: günde 10 000 Neuron). Ayarlar: Yönetim Konsolu › Kurum & Marka › Yapay zekâ
   "ai": { "binding": "AI" },
+  // Cloudflare Images: arka plan kaldırma (BiRefNet, segment=foreground) ve yapay zekâ ile büyütme (ESRGAN, upscale=generate)
+  "images": { "binding": "IMAGES" },
   "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   // Günlük temizlik (UTC 03:17): süresi dolmuş oturumlar, sıfırlama bağlantıları, hız sınırı kayıtları
   "triggers": { "crons": ["17 3 * * *"] },

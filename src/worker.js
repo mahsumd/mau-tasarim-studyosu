@@ -177,6 +177,8 @@ function App(req, env, ctx, url) {
     if (m === 'GET' && (p === '/favicon.png' || p === '/favicon.ico')) return asset('/favicon.png');
     const libM = m === 'GET' ? p.match(/^\/lib\/([a-z.-]+\.(?:js|mjs))$/) : null;
     if (libM && LIBS.has(libM[1])) { const r = await asset('/lib/' + libM[1], true); const x = new Response(r.body, r); x.headers.set('Content-Type', 'text/javascript; charset=utf-8'); if (r.status === 200) x.headers.set('Cache-Control', 'public, max-age=604800'); return x; }
+    const fontM = m === 'GET' ? p.match(/^\/fonts\/([a-z-]+-[0-9]{3}i?\.ttf|OFL\.txt)$/) : null;   // vektör PDF ve kavisli yazı için TTF (SIL OFL)
+    if (fontM) { const r = await asset('/fonts/' + fontM[1], true); const x = new Response(r.body, r); x.headers.set('Content-Type', fontM[1].endsWith('.ttf') ? 'font/ttf' : 'text/plain; charset=utf-8'); if (r.status === 200) x.headers.set('Cache-Control', 'public, max-age=2592000, immutable'); return x; }
     if (m === 'GET' && p === '/pdf') { if (!(await authUser())) return send(302, '', { Location: '/' }); return page('/pdf.html'); }
     let r;
     if (m === 'GET' && (r = p.match(/^\/uploads\/([a-f0-9]{24}\.(jpg|png|webp))$/))) {
@@ -268,6 +270,48 @@ function App(req, env, ctx, url) {
       await aiCount('t', 'text'); const j = jsonOf(out); if (!j) throw fail(502, 'Yapay zekâ yanıtı anlaşılamadı');
       const cl = (v, n) => String(v == null ? '' : v).replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
       return json(200, { title: cl(j.title, 120), sub: cl(j.sub, 200), date: cl(j.date, 60), time: cl(j.time, 30), place: cl(j.place, 120), speakers: (Array.isArray(j.speakers) ? j.speakers : []).map(x => cl(x, 80)).filter(Boolean).slice(0, 4), org: cl(j.org, 120), mood: cl(j.mood, 30), visual: cl(j.visual, 300) });
+    }
+    if (m === 'POST' && p === '/api/ai/inpaint') {   // nesne silme: fırçayla işaretlenen alan yeniden boyanır (önce SD 1.5 inpainting, olmazsa FLUX.2 başvuru görselleriyle)
+      await aiGate('i'); const b = await readBody(req, 12 * 1048576);
+      const im = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.image || '')), mk = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.mask || '')), mv = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.marked || ''));
+      if (!im || !mk) throw fail(400, 'Görsel ya da maske gelmedi');
+      const W = Math.max(256, Math.min(1024, Math.round(+b.w / 8) * 8 || 512)), H = Math.max(256, Math.min(1024, Math.round(+b.h / 8) * 8 || 512));
+      const dec = x => Uint8Array.from(atob(x), c => c.charCodeAt(0)), what = String(b.prompt || '').replace(/[<>"`]/g, '').trim().slice(0, 200);
+      let en = what; if (what && /[çğıöşüÇĞİÖŞÜ]|\b(ve|bir|ile|için)\b/i.test(what)) { try { en = (await m2m(what, 'tr', 'en')) || what; } catch (e) { if (e.code === 503) throw e; } }
+      const toB64 = async r => { const buf = r instanceof ReadableStream ? await new Response(r).arrayBuffer() : r && r.image instanceof ReadableStream ? await new Response(r.image).arrayBuffer() : r && typeof r.image === 'string' ? null : r instanceof ArrayBuffer || ArrayBuffer.isView(r) ? r : null; if (!buf) return r && typeof r.image === 'string' ? r.image : ''; const a = new Uint8Array(buf); let s2 = ''; for (let i = 0; i < a.length; i += 0x8000) s2 += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s2); };
+      let out = '', used = 'sd15';
+      try {
+        const r = await aiRun('@cf/runwayml/stable-diffusion-v1-5-inpainting', { prompt: en ? 'replace with ' + en + ', seamless, photorealistic' : 'clean empty background, seamless continuation of the surroundings, photorealistic, no objects', negative_prompt: 'text, watermark, person, object, artifacts, blur', image: [...dec(im[2])], mask: [...dec(mk[1])], width: W, height: H, num_steps: 20, strength: 1, guidance: 7.5 });
+        out = await toB64(r);
+      } catch (e) { if (e.code === 503) throw e; console.error('SD inpainting kullanılamadı, FLUX.2 deneniyor', e.message); }
+      if (!out) {
+        used = 'pro'; const f = new FormData();
+        f.append('prompt', (en ? 'Image 1 is the same photo as image 0 with a red marked area. Recreate image 0 exactly, but replace whatever is under the red marked area with: ' + en + '.' : 'Image 1 is the same photo as image 0 with a red marked area. Recreate image 0 exactly, but remove everything under the red marked area and fill it naturally with the surrounding background.') + ' Keep composition, colors, lighting and every other detail identical. No text, no watermark.');
+        f.append('width', String(W)); f.append('height', String(H)); f.append('steps', '24');
+        f.append('input_image_0', new Blob([dec(im[2])], { type: 'image/' + im[1] }), 'a.' + (im[1] === 'jpeg' ? 'jpg' : 'png'));
+        if (mv) f.append('input_image_1', new Blob([dec(mv[2])], { type: 'image/' + mv[1] }), 'b.' + (mv[1] === 'jpeg' ? 'jpg' : 'png'));
+        const rq = new Response(f); out = await toB64(await aiRun(IMG.pro.model, { multipart: { body: rq.body, contentType: rq.headers.get('content-type') } }));
+      }
+      if (!out) throw fail(502, 'Nesne silinemedi, tekrar deneyin');
+      await aiCount('i', used === 'sd15' ? 'sd15-inpaint' : IMG.pro.model, used === 'sd15' ? 20 : IMG.pro.n);
+      const mime = out.startsWith('/9j/') ? 'image/jpeg' : out.startsWith('UklG') ? 'image/webp' : 'image/png';
+      return json(200, { src: 'data:' + mime + ';base64,' + out, model: used, w: W, h: H });
+    }
+    if (m === 'POST' && p === '/api/img/fx') {   // Cloudflare Images: arka plan kaldırma (BiRefNet) ve yapay zekâ ile büyütme (ESRGAN)
+      if (!u) throw fail(401, 'Giriş yapın'); if (!env.IMAGES) throw fail(503, 'Görsel işleme bağlantısı (Images) yok');
+      const b = await readBody(req, 16 * 1048576), op = String(b.op || ''); if (!['bg', 'upscale'].includes(op)) throw fail(400, 'Geçersiz işlem');
+      const mt = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.image || '')); if (!mt) throw fail(400, 'Görsel gelmedi');
+      if (!isAdm) { const c = await one('SELECT n FROM counters WHERE k=?', 'imfx:u:' + u.id + ':' + day); if (c && c.n >= 30) throw fail(429, 'Bugünkü görsel işleme hakkınız doldu (30). Yarın yenilenir.'); }
+      const bytes = Uint8Array.from(atob(mt[2]), c => c.charCodeAt(0)); if (bytes.length > 15 * 1048576) throw fail(413, 'Görsel çok büyük (en çok 15 MB)');
+      const mk = () => new Response(bytes).body;
+      let info = null; try { info = await env.IMAGES.info(mk()); } catch (e) { throw fail(400, 'Görsel okunamadı'); }
+      let h = env.IMAGES.input(mk()), fmt = 'image/png';
+      if (op === 'bg') h = h.transform({ segment: 'foreground' });
+      else { const k = Math.max(1, Math.min(4, Math.round(+b.scale) || 2)), W = Math.min(6000, (info.width || 1000) * k), H = Math.min(6000, (info.height || 1000) * k); h = h.transform({ width: W, height: H, fit: { mode: 'contain', upscale: 'generate' } }); fmt = mt[1] === 'png' ? 'image/png' : 'image/jpeg'; }
+      let out; try { out = (await h.output({ format: fmt, ...(fmt === 'image/jpeg' ? { quality: 92 } : {}) })).response(); } catch (e) { throw fail(502, 'Görsel işlenemedi: ' + String(e && e.message || e).slice(0, 160)); }
+      const buf = new Uint8Array(await out.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      await bump('imfx:' + day + ':' + op, 1, 35 * 864e5); await bump('imfx:u:' + u.id + ':' + day, 1, 3 * 864e5);
+      return json(200, { src: 'data:' + fmt + ';base64,' + btoa(bin), w: info.width, h: info.height, op });
     }
     if (m === 'POST' && p === '/api/ai/suggest') {   // açık tasarıma özel, uygulanabilir 5 öneri
       await aiGate('t'); const b = await readBody(req, 400000), els = (Array.isArray(b.els) ? b.els : []).slice(0, 90);
@@ -738,7 +782,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.11.0-mau';
+const APP_VERSION = '1.12.0-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */
@@ -821,7 +865,7 @@ function cleanOrg(o) {
   return { name: t(o.name, 120, ORG0.name), short: t(o.short, 20, ''), tagline: t(o.tagline, 120, ''), logo: +o.logo || 0, palette: pal, fonts, lock: o.lock === undefined ? ORG0.lock : !!o.lock, lockLogo: o.lockLogo === undefined ? ORG0.lockLogo : !!o.lockLogo, exceptions };
 }
 const domainOk = (ST, email) => !ST.domains.length || ST.domains.some(d => email.endsWith('@' + d) || email.endsWith('.' + d));
-const LIBS = new Set(['pdf-lib.min.js', 'jszip.min.js', 'pdfjs.classic.js', 'pdf.worker.mjs', 'pptxgen.bundle.js', 'icons-fallback.js']);
+const LIBS = new Set(['pdf-lib.min.js', 'jszip.min.js', 'pdfjs.classic.js', 'pdf.worker.mjs', 'pptxgen.bundle.js', 'icons-fallback.js', 'smartcrop.js', 'colorthief.mjs', 'chroma.min.js', 'qr-code-styling.js', 'opentype.min.js', 'fontkit.umd.min.js']);
 
 export default {
   async fetch(req, env, ctx) {
