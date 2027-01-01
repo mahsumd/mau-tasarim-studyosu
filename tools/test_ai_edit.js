@@ -50,6 +50,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sc = await P.evaluate(async () => { const T = state.elements.find(e => e.type === 'text' && e.fill); const c0 = T.fill; const big = state.elements.find(e => e.type === 'svglayer' && e.width * e.height > state.canvas.width * state.canvas.height * 0.2 && /#[0-9a-f]{6}/i.test(e.markup || '')); const bc = (big.markup.match(/#[0-9a-f]{6}/i) || [])[0];
       await madiAiEdit.apply([{ op: 'recolor', from: c0, to: '#0b2d66' }, { op: 'recolor', from: bc, to: '#0b2d66' }], null, 'zemini lacivert yap'); return { textKept: state.elements.find(e => e.id === T.id).fill === c0, bigChanged: /#0b2d66/i.test(state.elements.find(e => e.id === big.id).markup) }; });
     ok('"zemini lacivert yap": yalnız zemin katmanları değişir, yazı renkleri korunur', sc.textKept && sc.bigChanged, JSON.stringify(sc));
+    const ad = await P.evaluate(async () => { const sub = state.elements.find(e => e.type === 'text' && /Disiplinlerarası/.test(e.text)); await madiAiEdit.apply([{ op: 'add', props: { text: 'Prof. Dr. Ayşe Demir', x: sub.x, y: sub.y, width: sub.width, fontSize: 16, fill: '#ffffff' } }]); const n = state.elements.find(e => e.text === 'Prof. Dr. Ayşe Demir'), s2 = state.elements.find(e => e.id === sub.id);
+      const ov = (a, b) => a.x + a.width / 2 > b.x - b.width / 2 && a.x - a.width / 2 < b.x + b.width / 2 && a.y + a.height / 2 > b.y - b.height / 2 + 1 && a.y - a.height / 2 < b.y + b.height / 2 - 1;
+      return { clash: state.elements.filter(e => e !== n && e.type === 'text' && ov(e, n)).map(e => e.text.slice(0, 20)), belowSub: n.y - n.height / 2 >= s2.y + s2.height / 2 - 1 }; });
+    ok('eklenen yazı başka yazının üstüne düşmez (altına yerleşir, alttakiler iner)', ad.clash.length === 0 && ad.belowSub, JSON.stringify(ad));
     // ---- öneriler ----
     ok('eski "MAU Asistan" düğmesi görünmez', await P.evaluate(() => { const d = document.getElementById('mdiLaunchDock'); return !d || getComputedStyle(d).display === 'none'; }));
     await P.evaluate(() => { try { deselect(); } catch (e) { } document.querySelector('#aiEditBar [data-x]').hidden = true; });

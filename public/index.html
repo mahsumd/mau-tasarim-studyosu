@@ -16492,7 +16492,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
       else if (o.op === 'delete') { const i = state.elements.findIndex(e => e.id === o.id); if (i >= 0 && !state.elements[i].locked) { state.elements.splice(i, 1); n++; } }
       else if (o.op === 'front' || o.op === 'back') { const i = state.elements.findIndex(e => e.id === o.id); if (i >= 0) { const [e] = state.elements.splice(i, 1); if (o.op === 'front') state.elements.push(e); else state.elements.unshift(e); n++; } }
       else if (o.op === 'add') { const p = o.props; const e = { id: 'el_' + Math.random().toString(36).slice(2, 11), type: 'text', name: 'Yapay zekâ metni', text: p.text, x: p.x != null ? p.x : state.canvas.width / 2, y: p.y != null ? p.y : state.canvas.height / 2, width: Math.min(state.canvas.width * 0.9, p.width || state.canvas.width * 0.8), height: 40, rotation: 0, opacity: 1, fontSize: p.fontSize || 24, fontFamily: p.fontFamily || 'Montserrat', fontWeight: p.fontWeight || '600', fontStyle: p.fontStyle || 'normal', fill: HEX.test(p.fill || '') ? p.fill : '#ffffff', textAlign: p.textAlign || 'center', vAlign: 'flex-start', lh: p.lh || 1.2, letterSpacing: 'normal' };
-        e.__refit = 1; clampIn(e); state.elements.push(e); fonts.add(`${e.fontWeight} 20px "${e.fontFamily}"`); n++; }
+        e.__refit = 1; e.__new = 1; clampIn(e); state.elements.push(e); fonts.add(`${e.fontWeight} 20px "${e.fontFamily}"`); n++; }
       else if (o.op === 'photo') { const e = byId(o.id); if (e && (e.type === 'photo' || e.type === 'image')) photos.push([e, o.prompt]); }
     }
     try { await Promise.all([...fonts].map(f => document.fonts.load(f))); } catch (er) { }
@@ -16501,12 +16501,17 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     const Wc = state.canvas.width, Hc = state.canvas.height, movable = () => state.elements.filter(e => !e.locked && e.width * e.height < Wc * Hc * 0.5), lim = Math.max(Hc - 6, ...movable().map(e => e.y + e.height / 2));
     for (let k = 0; k < 14; k++) {   // büyüt → alttakileri it → taşarsa büyüyen yazıyı %5 küçültüp yeniden dene
       state.elements.forEach(e => { e.y = ys.get(e) != null ? ys.get(e) : e.y; });
-      const grown = []; fix.forEach(e => { e.y = e.__top + e.height / 2; refit(e); clampIn(e); const d = e.y + e.height / 2 - e.__ob; if (d > 1) grown.push([e, e.__ob, d]); });
+      const grown = []; fix.forEach(e => { e.y = e.__top + e.height / 2; refit(e); clampIn(e);
+        if (e.__new) {   // yeni öğe bir şeyin üstüne düştüyse onun altına yerleş; alttakiler reflow ile iner
+          const hit = movable().filter(o => o !== e && !o.__new && o.x + o.width / 2 > e.x - e.width / 2 && o.x - o.width / 2 < e.x + e.width / 2 && o.y - o.height / 2 < e.y + e.height / 2 && o.y + o.height / 2 > e.y - e.height / 2);
+          if (hit.length) e.y = Math.max(...hit.map(o => o.y + o.height / 2)) + 6 + e.height / 2;
+          grown.push([e, e.y - e.height / 2, e.height]); return; }
+        const d = e.y + e.height / 2 - e.__ob; if (d > 1) grown.push([e, e.__ob, d]); });
       const clash = reflow(grown);
       const over = Math.max(0, ...movable().map(e => e.y + e.height / 2 - lim));
       if ((over <= 0 && !clash) || !grown.length) break; grown.forEach(([e]) => { e.fontSize = Math.round(e.fontSize * 0.95 * 10) / 10; });
     }
-    fix.forEach(e => { delete e.__ob; delete e.__top; });
+    fix.forEach(e => { delete e.__ob; delete e.__top; delete e.__new; });
     redraw();
     if (photos.length && onPhoto) { for (const [e, pr] of photos.slice(0, 2)) { try { onPhoto('Yeni fotoğraf üretiliyor…'); const ar = e.width / e.height, asp = ar > 1.5 ? '16:9' : ar > 1.15 ? '4:3' : ar < 0.62 ? '9:16' : ar < 0.85 ? '4:5' : '1:1'; const r = await api('POST', '/ai/image', { prompt: pr, aspect: asp, smart: true, brand: false, style: 'foto' }); e.src = r.src; e.zoom = 1; e.offX = 0; e.offY = 0; n++; redraw(); } catch (er) { say('Fotoğraf üretilemedi: ' + er.message, 5000); } } }
     return n;
