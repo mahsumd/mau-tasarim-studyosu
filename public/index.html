@@ -16539,7 +16539,8 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
   function context() {
     const els = state.elements, W = state.canvas.width, H = state.canvas.height, tx = els.filter(e => e.type === 'text').map(e => String(e.text || '')).join(' \n ');
     const photos = els.filter(e => (e.type === 'photo' || e.type === 'image') && !/logo/i.test(e.name || '') && !/^logo_/.test(e.id)).sort((a, b) => b.width * b.height - a.width * a.height);
-    return { W, H, tx, event: RX.event.test(tx), date: RX.date.test(tx), speaker: RX.speaker.test(tx), qr: els.some(e => e.type === 'qr'), logo: els.some(e => /logo/i.test(e.name || '') || /^logo_/.test(e.id)), photo: photos[0] || null, notes: (state.notes || []).length, title: (els.filter(e => e.type === 'text').sort((a, b) => b.fontSize - a.fontSize)[0] || {}).text || '' };
+    const lo = tx.toLocaleLowerCase('tr-TR');
+    return { W, H, tx, event: RX.event.test(lo), date: RX.date.test(lo), speaker: RX.speaker.test(lo), qr: els.some(e => e.type === 'qr'), logo: els.some(e => /logo/i.test(e.name || '') || /^logo_/.test(e.id)), photo: photos[0] || null, notes: (state.notes || []).length, title: (els.filter(e => e.type === 'text').sort((a, b) => b.fontSize - a.fontSize)[0] || {}).text || '' };
   }
   const F = (k, label, ph, v) => ({ k, label, ph, v });
   function suggestions(sel) {
