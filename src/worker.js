@@ -273,8 +273,10 @@ function App(req, env, ctx, url) {
       await aiGate('t'); const b = await readBody(req, 400000), els = (Array.isArray(b.els) ? b.els : []).slice(0, 90);
       const layer = JSON.stringify({ tuval: { w: Math.round(+b.w) || 500, h: Math.round(+b.h) || 500 }, katmanlar: els }).replace(/[<>`]/g, '').slice(0, 20000);
       const sys = 'Sen Mardin Artuklu Üniversitesi kurumsal iletişim biriminde kıdemli bir sanat yönetmenisin. Sana açık bir tasarımın katman listesi veriliyor. Bu tasarımı daha etkili, okunur ve profesyonel yapacak 5 SOMUT öneri üret. Her öneri tek tıkla bir tasarım yapay zekâsına verilecek bir düzenleme talimatı olsun (yazı değiştirme, boyut, renk, hizalama, yeni kısa metin ekleme, zemin rengi, fotoğrafı değiştirme gibi); genel tavsiye yazma. Tasarımda olmayan tarih, isim, rakam uydurma. Etiket en çok 5 kelime olsun. YALNIZCA şu JSON nesnesini döndür: {"oneriler":[{"etiket":"kısa düğme yazısı","istem":"yapay zekâya verilecek net Türkçe talimat","neden":"tek cümle gerekçe"}]}';
-      const out = await chat(sys, 'Tasarım: ' + layer, 900, 0.6);
-      await aiCount('t', 'suggest', 20); const j = jsonOf(out), arr = j && Array.isArray(j.oneriler) ? j.oneriler : []; if (!arr.length) throw fail(502, 'Öneri üretilemedi, tekrar deneyin');
+      const okj = o => { const jj = jsonOf(o); return jj && Array.isArray(jj.oneriler) && jj.oneriler.length ? jj : null; };
+      let j = null; try { j = okj(await chat(sys, 'Tasarım: ' + layer, 1100, 0.6)); } catch (e) { if (e.code === 503) throw e; }
+      if (!j && AI_MODELS.text2) { try { j = okj(aiText(await aiRun(AI_MODELS.text2, { messages: [{ role: 'system', content: sys }, { role: 'user', content: 'Tasarım: ' + layer }], max_tokens: 1100, temperature: 0.4 }))); } catch (e) { if (e.code === 503) throw e; } }
+      await aiCount('t', 'suggest', 20); const arr = j ? j.oneriler : []; if (!arr.length) throw fail(502, 'Öneri üretilemedi, tekrar deneyin');
       const cl = (v, k) => String(v == null ? '' : v).replace(/[<>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, k);
       return json(200, { list: arr.slice(0, 6).map(x => ({ label: cl(x && x.etiket, 50), prompt: cl(x && x.istem, 400), why: cl(x && x.neden, 200) })).filter(x => x.label && x.prompt) });
     }
