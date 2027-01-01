@@ -16501,11 +16501,11 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     const Wc = state.canvas.width, Hc = state.canvas.height, movable = () => state.elements.filter(e => !e.locked && e.width * e.height < Wc * Hc * 0.5), lim = Math.max(Hc - 6, ...movable().map(e => e.y + e.height / 2));
     for (let k = 0; k < 14; k++) {   // büyüt → alttakileri it → taşarsa büyüyen yazıyı %5 küçültüp yeniden dene
       state.elements.forEach(e => { e.y = ys.get(e) != null ? ys.get(e) : e.y; });
-      const grown = []; fix.forEach(e => { e.y = e.__top + e.height / 2; refit(e); clampIn(e);
+      const grown = [], placed = new Set(); fix.forEach(e => { e.y = e.__top + e.height / 2; refit(e); clampIn(e);
         if (e.__new) {   // yeni öğe bir şeyin üstüne düştüyse onun altına yerleş; alttakiler reflow ile iner
-          const hit = movable().filter(o => o !== e && !o.__new && o.x + o.width / 2 > e.x - e.width / 2 && o.x - o.width / 2 < e.x + e.width / 2 && o.y - o.height / 2 < e.y + e.height / 2 && o.y + o.height / 2 > e.y - e.height / 2);
+          const hit = movable().filter(o => o !== e && (!o.__new || placed.has(o)) && o.x + o.width / 2 > e.x - e.width / 2 && o.x - o.width / 2 < e.x + e.width / 2 && o.y - o.height / 2 < e.y + e.height / 2 && o.y + o.height / 2 > e.y - e.height / 2);
           if (hit.length) e.y = Math.max(...hit.map(o => o.y + o.height / 2)) + 6 + e.height / 2;
-          grown.push([e, e.y - e.height / 2, e.height]); return; }
+          placed.add(e); grown.push([e, e.y - e.height / 2, e.height]); return; }
         const d = e.y + e.height / 2 - e.__ob; if (d > 1) grown.push([e, e.__ob, d]); });
       const clash = reflow(grown);
       const over = Math.max(0, ...movable().map(e => e.y + e.height / 2 - lim));

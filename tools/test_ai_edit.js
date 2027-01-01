@@ -54,6 +54,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const ov = (a, b) => a.x + a.width / 2 > b.x - b.width / 2 && a.x - a.width / 2 < b.x + b.width / 2 && a.y + a.height / 2 > b.y - b.height / 2 + 1 && a.y - a.height / 2 < b.y + b.height / 2 - 1;
       return { clash: state.elements.filter(e => e !== n && e.type === 'text' && ov(e, n)).map(e => e.text.slice(0, 20)), belowSub: n.y - n.height / 2 >= s2.y + s2.height / 2 - 1 }; });
     ok('eklenen yazı başka yazının üstüne düşmez (altına yerleşir, alttakiler iner)', ad.clash.length === 0 && ad.belowSub, JSON.stringify(ad));
+    const two = await P.evaluate(async () => { const sub = state.elements.find(e => e.type === 'text' && /Disiplinlerarası/.test(e.text)); await madiAiEdit.apply([{ op: 'add', props: { text: 'Doç. Dr. Can Er', x: sub.x, y: sub.y, width: sub.width, fontSize: 16 } }, { op: 'add', props: { text: 'Felsefe Bölümü', x: sub.x, y: sub.y, width: sub.width, fontSize: 12 } }]);
+      const a = state.elements.find(e => e.text === 'Doç. Dr. Can Er'), b = state.elements.find(e => e.text === 'Felsefe Bölümü'); return { ok: b.y - b.height / 2 >= a.y + a.height / 2 - 1 }; });
+    ok('iki yeni satır (ad + birim) birbirinin üstüne binmez', two.ok, JSON.stringify(two));
     // ---- öneriler ----
     ok('eski "MAU Asistan" düğmesi görünmez', await P.evaluate(() => { const d = document.getElementById('mdiLaunchDock'); return !d || getComputedStyle(d).display === 'none'; }));
     await P.evaluate(() => { try { deselect(); } catch (e) { } document.querySelector('#aiEditBar [data-x]').hidden = true; });
