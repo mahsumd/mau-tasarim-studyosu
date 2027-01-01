@@ -16550,8 +16550,15 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     const ti = DOM.projectTitleInput, un = DOM.btnUndo; if (!ti || !un) return;
     const ss = document.getElementById('saveStatus'), sr = ss && ss.offsetParent && ss.textContent ? ss.getBoundingClientRect() : null;
     const a0 = ti.getBoundingClientRect(), a = sr && sr.right > a0.right ? { right: sr.right, top: a0.top, height: a0.height, width: a0.width } : a0, b = un.getBoundingClientRect(), mob = innerWidth < 760;
-    bar.classList.toggle('mob', mob || !a.width || !b.width || b.left - a.right < 300);
-    if (bar.classList.contains('mob')) { bar.style.left = ''; bar.style.width = ''; bar.style.top = ''; return; }
+    const narrow = !a.width || !b.width || b.left - a.right < 300;
+    bar.classList.toggle('mob', mob); bar.classList.toggle('sub', !mob && narrow);
+    if (mob) { bar.style.left = ''; bar.style.width = ''; bar.style.top = ''; return; }
+    if (narrow) {   // üst çubukta yer yoksa: üst çubuğun hemen altında, tuval alanının ortasında
+      let ws = DOM.posterCanvas.parentElement; while (ws && ws !== document.body && !/(auto|scroll|hidden)/.test(getComputedStyle(ws).overflow)) ws = ws.parentElement;
+      const r = ws && ws !== document.body ? ws.getBoundingClientRect() : { left: 0, width: innerWidth }, hb = (un.closest('header') || un.parentElement).getBoundingClientRect().bottom;
+      const w = Math.min(560, r.width - 32), L = Math.round(r.left + r.width / 2 - w / 2) + 'px', T = Math.round(hb + 6) + 'px';
+      if (bar.style.left !== L) bar.style.left = L; if (bar.style.width !== w + 'px') bar.style.width = w + 'px'; if (bar.style.top !== T) bar.style.top = T; return;
+    }
     const w = Math.min(600, b.left - a.right - 48), L = Math.round((a.right + b.left) / 2 - w / 2) + 'px', T = Math.round(a.top + a.height / 2 - 19) + 'px';
     if (bar.style.left !== L) bar.style.left = L; if (bar.style.width !== w + 'px') bar.style.width = w + 'px'; if (bar.style.top !== T) bar.style.top = T;
   }
@@ -16567,7 +16574,7 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
 .aie-f button{height:30px;padding:0 14px;border:0;border-radius:999px;background:#8f1860;color:#fff;font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer;flex:none}.aie-f button:hover{background:#a8236f}.aie.busy .aie-f button{opacity:.7;cursor:progress}
 .aie-s{display:none;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center}.aie.open .aie-s{display:flex}.aie.busy .aie-s,.aie.done .aie-s{display:none}
 .aie-s button{height:28px;padding:0 11px;border-radius:999px;border:1px solid #3f3f46;background:#18181bf0;color:#e4e4e7;font:12px Inter,system-ui,sans-serif;cursor:pointer}.aie-s button:hover{border-color:#8f1860}
-.aie-x[hidden]{display:none!important}.aie-x{margin-top:8px;padding:9px 14px;border-radius:12px;background:#18181bf2;border:1px solid #3f3f46;color:#e4e4e7;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 8px 24px #0005}.aie-x.w{border-color:#a16207;color:#fde68a}
+.aie-x[hidden]{display:none!important}.aie.sub .aie-f{height:34px}.aie.sub .aie-f button{height:26px}.aie-x{margin-top:8px;padding:9px 14px;border-radius:12px;background:#18181bf2;border:1px solid #3f3f46;color:#e4e4e7;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 8px 24px #0005}.aie-x.w{border-color:#a16207;color:#fde68a}
 .aie-x button{margin-left:auto;height:26px;padding:0 10px;border-radius:8px;border:1px solid #52525b;background:#27272a;color:#fafafa;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .aie-sp{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #52525b;border-top-color:#fafafa;animation:aiesp .8s linear infinite}@keyframes aiesp{to{transform:rotate(360deg)}}
 html:not(.dark) .aie-f{background:#ffffffeb;border-color:#d4d4d8;color:#18181b}html:not(.dark) .aie-f input{color:#18181b}html:not(.dark) .aie-f input::placeholder{color:#71717a}
