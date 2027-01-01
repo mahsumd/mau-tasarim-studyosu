@@ -71,13 +71,13 @@
       state.elements.forEach(e => { e.y = ys.get(e) != null ? ys.get(e) : e.y; });
       const grown = [], placed = new Set(); fix.forEach(e => { e.y = e.__top + e.height / 2; refit(e); clampIn(e);
         if (e.__new) {   // yeni öğe bir şeyin üstüne düştüyse onun altına yerleş; alttakiler reflow ile iner
-          const hit = movable().filter(o => o !== e && (!o.__new || placed.has(o)) && o.x + o.width / 2 > e.x - e.width / 2 && o.x - o.width / 2 < e.x + e.width / 2 && o.y - o.height / 2 < e.y + e.height / 2 && o.y + o.height / 2 > e.y - e.height / 2);
-          if (hit.length) e.y = Math.max(...hit.map(o => o.y + o.height / 2)) + 6 + e.height / 2;
+          for (let z = 0; z < 8; z++) { const hit = movable().filter(o => o !== e && (!o.__new || placed.has(o)) && o.x + o.width / 2 > e.x - e.width / 2 && o.x - o.width / 2 < e.x + e.width / 2 && o.y - o.height / 2 < e.y + e.height / 2 - 0.5 && o.y + o.height / 2 > e.y - e.height / 2 + 0.5);
+            if (!hit.length) break; e.y = Math.max(...hit.map(o => o.y + o.height / 2)) + 6 + e.height / 2; }
           placed.add(e); grown.push([e, e.y - e.height / 2, e.height]); return; }
         const d = e.y + e.height / 2 - e.__ob; if (d > 1) grown.push([e, e.__ob, d]); });
       const clash = reflow(grown);
       const over = Math.max(0, ...movable().map(e => e.y + e.height / 2 - lim));
-      if ((over <= 0 && !clash) || !grown.length) break; grown.forEach(([e]) => { e.fontSize = Math.round(e.fontSize * 0.95 * 10) / 10; });
+      const shr = grown.filter(([e]) => !e.__new); if ((over <= 0 && !clash) || !shr.length) break; shr.forEach(([e]) => { e.fontSize = Math.round(e.fontSize * 0.95 * 10) / 10; });
     }
     fix.forEach(e => { delete e.__ob; delete e.__top; delete e.__new; });
     redraw();
