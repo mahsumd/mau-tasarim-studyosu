@@ -70,8 +70,8 @@
         <button type="button" data-v="bulk">${ICO.bulk}Toplu sertifika / yaka kartı</button>
         <button type="button" data-v="cal">${ICO.cal}Özel günler takvimi</button></div>
       <div class="hv2-fl"><h2>Ya da biçimle başlayın</h2><button type="button" class="hv2-lk" data-v="custom">Özel ölçü →</button></div>
-      <div class="hv2-fm" role="list">
-        ${FM.map((f, i) => `<button type="button" role="listitem" data-fm="${i}" class="${CORE.includes(f.k) ? '' : 'more'}"><i style="aspect-ratio:${f.r[0]}/${f.r[1]}"></i><b>${f.n}</b><small>${f.s}</small></button>`).join('')}
+      <div class="hv2-fm" role="group" aria-label="Biçimle başla">
+        ${FM.map((f, i) => `<button type="button" data-fm="${i}" class="${CORE.includes(f.k) ? '' : 'more'}"><i style="aspect-ratio:${f.r[0]}/${f.r[1]}"></i><b>${f.n}</b><small>${f.s}</small></button>`).join('')}
         <button type="button" class="hv2-mt" data-v="more" aria-expanded="false"><i class="ic">${ICO.grid}</i><b>Tüm biçimler</b><small>+${FM.length - CORE.length} biçim</small></button>
       </div>`;
     mn.prepend(st);

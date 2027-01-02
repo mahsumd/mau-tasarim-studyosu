@@ -203,10 +203,10 @@
 .hv2-day{background:#0c0c0f!important;border:1px solid #27272a!important;border-radius:14px!important}
 .hv2-dd{background:#18181b!important;color:#fbbf24!important;border:1px solid #27272a}.hv2-dm small{color:#fbbf24!important}
 .hv2-dp{background:#fafafa!important;color:#09090b!important;border-radius:8px!important}.hv2-dp:hover{background:#e4e4e7!important}
-.hv2-dx{color:#71717a!important}.hv2-dx>button:not(.hv2-lk){border-color:#27272a!important;background:transparent!important;color:#d4d4d8!important;border-radius:8px!important}
+.hv2-dx{color:#8e8e98!important}.hv2-dx>button:not(.hv2-lk){border-color:#27272a!important;background:transparent!important;color:#d4d4d8!important;border-radius:8px!important}
 .hv2-pe{border-color:#27272a!important;background:transparent!important;color:#a1a1aa!important}
 .hv2-pb,.hv2-more{background:#fafafa!important;color:#09090b!important;border:0!important;border-radius:8px!important}.hv2-pb:hover,.hv2-more:hover{background:#e4e4e7!important}
-#home #hSb .hv2-sg{color:#71717a!important}
+#home #hSb .hv2-sg{color:#8e8e98!important}
 #hSb #btnLite{background:transparent!important;border-color:#27272a!important;color:#a1a1aa!important;border-radius:8px!important}
 #hv2Foot{border-top-color:#27272a!important;color:#71717a!important}#hv2Foot kbd{border-color:#3f3f46!important;color:#a1a1aa!important}#hv2Foot button{color:#d4d4d8!important}
 /* --- Canva+ pencereleri --- */
@@ -299,7 +299,7 @@ body.v3-ff #home .ht{display:grid!important;grid-template-columns:232px minmax(0
 body.v3-ff #home .ht .lg{gap:10px!important;min-width:0}
 body.v3-ff #home .ht .lg img{height:26px!important;width:auto!important}
 body.v3-ff #home .ht .lg .bn b{font-size:14px!important;font-weight:700!important;letter-spacing:-.01em;color:#fafafa!important;white-space:nowrap}
-body.v3-ff #home .ht .lg .bn span{font-size:11px!important;color:#71717a!important;white-space:nowrap}
+body.v3-ff #home .ht .lg .bn span{font-size:11px!important;color:#8e8e98!important;white-space:nowrap}
 body.v3-ff #home .ht .hs{justify-self:center;width:100%;max-width:560px!important;margin:0!important;position:relative}
 body.v3-ff #home .ht .hs input{height:38px!important;border-radius:12px!important;background:#ffffff0a!important;border:1px solid #ffffff14!important;color:#fafafa!important;font-size:13.5px!important;padding-left:40px!important;transition:border-color .15s,background .15s,box-shadow .15s}
 body.v3-ff #home .ht .hs input::placeholder{color:#71717a!important}

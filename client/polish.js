@@ -23,6 +23,14 @@
 #plBrand{margin-bottom:14px}#plBrand .pl-sw{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
 #plBrand button{aspect-ratio:1;border-radius:50%;border:1px solid #ffffff30;cursor:pointer;transition:transform .12s;box-shadow:inset 0 0 0 1px #0002}#plBrand button:hover{transform:scale(1.1)}#plBrand button:focus-visible{outline:2px solid #f0abfc;outline-offset:2px}
 #plBrand .pl-h{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:12px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.06em}#plBrand .pl-h i{width:8px;height:8px;border-radius:2px;background:#8f1860;font-style:normal}
+/* --- Görseller: kurumsal fotoğraf arşivi --- */
+#stockImageList.pl-stg{max-height:460px;overflow:auto;padding-right:2px}
+.pl-st{position:relative;display:block;aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:1px solid #27272a;background:#18181b;cursor:pointer;padding:0}.pl-st:hover{border-color:#b3206f}.pl-st:focus-visible{outline:2px solid #f0abfc;outline-offset:2px}
+.pl-st img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}.pl-st:hover img{transform:scale(1.05)}
+.pl-st span{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);padding:2px 7px;border-radius:6px;background:#000a;color:#fff;font:600 10.5px Inter,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* --- erişilebilirlik: küçük gri yazılarda yeterli kontrast (WCAG AA) --- */
+html.dark #home .bn>span,html.dark #saveStatus:not(.pl-ok):not([data-s=err]){color:#8e8e98!important}
+.mdt-card .mdt-th[role=button]:focus-visible{outline:2px solid #f0abfc;outline-offset:2px;border-radius:10px}
 /* --- mobil --- */
 @media (max-width:640px){
   #home .hv2-hd small{font-size:10px!important;letter-spacing:.05em!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -110,8 +118,37 @@
     return true;
   }
 
+  /* ----- Görseller paneli: dış siteden 4 rastgele fotoğraf yerine kurumsal fotoğraf arşivi (FLUX.2 ile üretilmiş, sunucuda) ----- */
+  const TP_AD = { kampus: 'Kampüs', salon: 'Konferans salonu', kutuphane: 'Kütüphane', lab: 'Laboratuvar', yz: 'Yapay zekâ', mardin: 'Mardin panorama', tas: 'Mardin taşı', gece: 'Mardin gece', mezuniyet: 'Mezuniyet', ogrenci: 'Öğrenciler',
+    konser: 'Konser', bahar: 'Bahar', kitap: 'Kitap ve kalem', teknoloji: 'Teknoloji', elyazma: 'El yazması', saglik: 'Sağlık', soylesi: 'Söyleşi sahnesi', webinar: 'Webinar', sanat: 'Sanat atölyesi', spor: 'Spor',
+    portre1: 'Portre 1', portre2: 'Portre 2', portre3: 'Portre 3', portre4: 'Portre 4', cami: 'Tarihî cami', kis: 'Kış', kongre: 'Kongre', mezun2: 'Mezun', tercih: 'Tercih dönemi', kariyer: 'Kariyer günleri',
+    fener: 'Fenerler', muze: 'Müze', kod: 'Kodlama', gonullu: 'Gönüllülük', kahve: 'Türk kahvesi', tiyatro: 'Tiyatro', ova: 'Mezopotamya ovası', bayrak: 'Türk bayrağı', anne: 'Anneler Günü', baba: 'Babalar Günü',
+    fetih: 'İstanbul', ud: 'Ud', lale: 'Lale', su: 'Su', dunya: 'Dünya', nevruz: 'Nevruz', hayvan: 'Hayvanları koruma', mum: 'Anma', gida: 'Buğday' };
+  let stockDone = false;
+  async function stockPanel() {
+    const box = $('#stockImageList'); if (!box || stockDone) return; if (!box.offsetParent) return;   // panel açılınca bir kez
+    stockDone = true; let L = [];
+    try { L = await fetch('/api/stock', { credentials: 'same-origin', headers: { 'X-Requested-With': 'studyo' } }).then(r => r.ok ? r.json() : []); } catch (e) { }
+    const tp = L.filter(x => /^tp:[a-z0-9_]+$/.test(x.name || '')); if (!tp.length) return;   // arşiv yoksa eski örnekler kalır
+    const h = box.previousElementSibling; if (h && /Örnek Stok/i.test(h.textContent)) h.textContent = 'Kurumsal fotoğraflar (' + tp.length + ')';
+    box.innerHTML = tp.map(x => { const k = x.name.slice(3); return `<button type="button" class="pl-st" data-u="${x.url}" title="${TP_AD[k] || k}"><img src="${x.thumb}" alt="" loading="lazy" decoding="async"><span>${TP_AD[k] || k}</span></button>`; }).join('');
+    box.classList.add('pl-stg');
+    box.addEventListener('click', e => { const b = e.target.closest('.pl-st'); if (!b) return; try { addImageToCanvas(b.dataset.u); } catch (er) { try { toast('Görsel eklenemedi'); } catch (x) { } } });
+  }
+
+  /* ----- erişilebilirlik: düğme içinde düğme olmasın (şablon kartları) — kart grup olur, küçük resim düğme görevini üstlenir ----- */
+  function cardsA11y() {
+    document.querySelectorAll('.mdt-card[role=button]').forEach(c => {
+      if (!c.querySelector('button, a[href], [tabindex]:not(.mdt-card)')) return;
+      const th = c.querySelector('.mdt-th') || c.firstElementChild; if (!th) return;
+      const lab = c.getAttribute('aria-label') || ''; c.setAttribute('role', 'group'); c.removeAttribute('tabindex'); if (lab) c.setAttribute('aria-label', lab.replace(/ şablonunu aç$/, ''));
+      th.setAttribute('role', 'button'); th.tabIndex = 0; th.setAttribute('aria-label', lab || 'Şablonu aç');
+      th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.click(); } });
+    });
+  }
+
   let t0 = 0;
-  function tick() { try { homeOrder(); watchStatus(); hint(); moreMenu(); quickBar(); brandColors(); } catch (e) { } }
+  function tick() { try { homeOrder(); watchStatus(); hint(); moreMenu(); quickBar(); brandColors(); stockPanel(); cardsA11y(); } catch (e) { } }
   (function loop() { tick(); setTimeout(loop, document.hidden ? 2000 : document.body && document.body.classList.contains('lite') ? 1500 : 500); })();
   addEventListener('resize', () => { clearTimeout(t0); t0 = setTimeout(tick, 120); });
   window.madiPolish = { tick };

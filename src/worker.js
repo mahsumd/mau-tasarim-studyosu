@@ -177,6 +177,8 @@ function App(req, env, ctx, url) {
     if (m === 'GET' && (p === '/favicon.png' || p === '/favicon.ico')) return asset('/favicon.png');
     const libM = m === 'GET' ? p.match(/^\/lib\/([a-z.-]+\.(?:js|mjs))$/) : null;
     if (libM && LIBS.has(libM[1])) { const r = await asset('/lib/' + libM[1], true); const x = new Response(r.body, r); x.headers.set('Content-Type', 'text/javascript; charset=utf-8'); if (r.status === 200) x.headers.set('Cache-Control', 'public, max-age=604800'); return x; }
+    const dataM = m === 'GET' ? p.match(/^\/data\/(layered|refs)\.js$/) : null;   // index.html'den ayrılmış büyük veri blokları (tools/split_data.py); sürüm etiketiyle kalıcı önbellek
+    if (dataM) { const r = await asset('/data/' + dataM[1] + '.js', true); const x = new Response(r.body, r); x.headers.set('Content-Type', 'text/javascript; charset=utf-8'); if (r.status === 200) x.headers.set('Cache-Control', url.searchParams.get('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=300'); return x; }
     const fontM = m === 'GET' ? p.match(/^\/fonts\/([a-z-]+-[0-9]{3}i?\.ttf|OFL\.txt)$/) : null;   // vektör PDF ve kavisli yazı için TTF (SIL OFL)
     if (fontM) { const r = await asset('/fonts/' + fontM[1], true); const x = new Response(r.body, r); x.headers.set('Content-Type', fontM[1].endsWith('.ttf') ? 'font/ttf' : 'text/plain; charset=utf-8'); if (r.status === 200) x.headers.set('Cache-Control', 'public, max-age=2592000, immutable'); return x; }
     if (m === 'GET' && p === '/pdf') { if (!(await authUser())) return send(302, '', { Location: '/' }); return page('/pdf.html'); }
@@ -628,7 +630,12 @@ function App(req, env, ctx, url) {
     }
     if (m === 'PUT' && p === '/api/tags') { adm(); const b = await readBody(req, 2e6), v = JSON.stringify(b.map || {}); if (v.length > 1900000) throw fail(413, 'İçerik çok büyük'); await run("INSERT OR REPLACE INTO config(k,v) VALUES('tags',?)", v); return json(200, { ok: true }); }
     // --- Ortak stok görseller ---
-    if (m === 'GET' && p === '/api/stock') return json(200, (await all('SELECT id,cat,name,thumb,file,ts FROM stock ORDER BY ts DESC')).map(x => ({ id: x.id, cat: x.cat, name: x.name, thumb: x.thumb, ts: x.ts, url: '/uploads/' + x.file })));
+    // stok listesi: küçük resimler ayrı ve kalıcı önbellekli adresten (liste ~1,5 MB → birkaç KB)
+    if (m === 'GET' && p === '/api/stock') return json(200, (await all('SELECT id,cat,name,length(thumb) > 0 AS th,file,ts FROM stock ORDER BY ts DESC')).map(x => ({ id: x.id, cat: x.cat, name: x.name, thumb: x.th ? '/api/stock/' + x.id + '/thumb?v=' + x.ts : '/uploads/' + x.file, ts: x.ts, url: '/uploads/' + x.file })));
+    if (m === 'GET' && (r = p.match(/^\/api\/stock\/([a-f0-9]{16})\/thumb$/))) {
+      const x = await one('SELECT thumb, ts FROM stock WHERE id=?', r[1]), mt = x && /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(x.thumb || ''); if (!mt) throw fail(404, 'Bulunamadı');
+      return new Response(Uint8Array.from(atob(mt[2]), c => c.charCodeAt(0)), { headers: { ...SEC, 'Content-Type': mt[1], 'Cache-Control': url.searchParams.get('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=300' } });
+    }
     if (m === 'POST' && p === '/api/stock') {
       adm(); const b = await readBody(req, 16 * 1048576), mt = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
       if (!mt) throw fail(400, 'Geçersiz görsel'); let bin; try { bin = Uint8Array.from(atob(mt[2]), c => c.charCodeAt(0)); } catch (e) { throw fail(400, 'Geçersiz görsel'); } if (bin.length > 12 * 1048576) throw fail(413, 'Görsel çok büyük');
@@ -832,7 +839,7 @@ function App(req, env, ctx, url) {
   }
   return { route };
 }
-const APP_VERSION = '1.14.1-mau';
+const APP_VERSION = '1.15.0-mau';
 // Workers AI modelleri (ücretsiz planda kullanılabilir; wrangler.jsonc › vars ile değiştirilebilir). Metin modeli çok dilli Gemma 4; yanıt vermezse yedek model denenir.
 /* Yönetici özellik anahtarları: kapalı özellik üyelere gizlenir (yöneticiler her zaman kullanır).
    ai, translate, upload ve tplsave sunucuda da engellenir; diğerleri arayüzde gizlenir. */

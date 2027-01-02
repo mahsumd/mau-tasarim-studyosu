@@ -1054,7 +1054,7 @@
     const fmts = [...new Set(KT.map(fmtOf))];
     sec.innerHTML = `<div class="tp-h"><div><h2>MAÜ Premium Şablonlar</h2><p>Kurum kimliğine uygun, özgün fotoğraflı ${KT.length} şablon · yapay zekâ fotoğrafları FLUX.2 ile üretildi</p></div><label class="tp-s"><input data-tq placeholder="Şablon ara…" value="${esc(FILT.q)}" aria-label="Premium şablonlarda ara"></label></div>
       ${upcomingHtml()}
-      <div class="tp-c" role="tablist"><button type="button" data-tc="" class="${FILT.cat ? '' : 'on'}">Tümü <i>${KT.length}</i></button>${cats.map(c => `<button type="button" data-tc="${esc(c)}" class="${FILT.cat === c ? 'on' : ''}">${esc(c)} <i>${KT.filter(t => (t.cat || 'Genel') === c).length}</i></button>`).join('')}</div>
+      <div class="tp-c" role="group" aria-label="Kategoriler"><button type="button" data-tc="" class="${FILT.cat ? '' : 'on'}">Tümü <i>${KT.length}</i></button>${cats.map(c => `<button type="button" data-tc="${esc(c)}" class="${FILT.cat === c ? 'on' : ''}">${esc(c)} <i>${KT.filter(t => (t.cat || 'Genel') === c).length}</i></button>`).join('')}</div>
       <div class="tp-f">${['', ...fmts].map(f => `<button type="button" data-tf="${f}" class="${FILT.fmt === f ? 'on' : ''}">${FMTN[f] || f}</button>`).join('')}</div>
       <div class="tp-g">${cards(list, 'tp-k') || '<p class="tp-e">Bu filtreyle şablon yok.</p>'}</div>`;
     const qi = sec.querySelector('[data-tq]'); let tq; qi.oninput = () => { clearTimeout(tq); tq = setTimeout(() => { FILT.q = qi.value; const pos = qi.selectionStart; render(); const n = $id('tpPro').querySelector('[data-tq]'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } }, 200); };

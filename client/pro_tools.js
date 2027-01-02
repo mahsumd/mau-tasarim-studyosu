@@ -215,8 +215,9 @@
     if (typeof wrapPlain === 'function') return wrapPlain(mc, e.text, e.width);
     const out = []; String(e.text || '').split('\n').forEach(p => { let l = ''; p.split(/\s+/).forEach(w => { const t = l ? l + ' ' + w : w; if (mc.measureText(t).width <= e.width || !l) l = t; else { out.push(l); l = w; } }); out.push(l); }); return out;
   }
-  async function exportPdf() {
-    return busy('Matbaa PDF’i hazırlanıyor (yazılar vektör, yazı tipleri gömülü)…', async () => {
+  async function exportPdf(opt) {
+    opt = Object.assign({ print: true }, opt || {});   // print: 3 mm taşma payı (kenar uzatma) + kesim işaretleri + TrimBox/BleedBox
+    return busy('Matbaa PDF’i hazırlanıyor (yazılar vektör, 3 mm taşma payı, kesim işaretleri)…', async () => {
       await loadScript('/lib/pdf-lib.min.js'); await loadScript('/lib/fontkit.umd.min.js');
       const PL = window.PDFLib, doc = await PL.PDFDocument.create(); doc.registerFontkit(window.fontkit);
       doc.setTitle(DOM.projectTitleInput ? DOM.projectTitleInput.value || 'Tasarım' : 'Tasarım'); doc.setAuthor('Mardin Artuklu Üniversitesi'); doc.setCreator('MAU Tasarım Stüdyosu');
@@ -232,10 +233,26 @@
           const fk = f.embedder && f.embedder.font; if (fk && [...String(e.text)].some(ch => ch.trim() && !fk.hasGlyphForCodePoint(ch.codePointAt(0)))) continue;   // glifi olmayan yazı (ör. Arapça) zeminde kalır
           vec.set(e, { f, fk });
         }
-        const bgc = await renderPoster(rs, { keep: true, elements: pg.els, bg: pg.bg, filter: el => !vec.has(el) });
-        const page = doc.addPage([cw * k, chh * k]);
+        const bgc0 = await renderPoster(rs, { keep: true, elements: pg.els, bg: pg.bg, filter: el => !vec.has(el) });
+        // taşma payı: tasarımın kenar pikselleri dışarı uzatılır (tasarım kaymaz/büyümez; vektör yazılarla birebir hizalı kalır)
+        const BL = opt.print ? 8.504 : 0, MG = opt.print ? 28.35 : 0, O = BL + MG, bpx = Math.round(BL / k * (bgc0.width / cw));
+        let bgc = bgc0;
+        if (bpx > 0) { const W = bgc0.width, H = bgc0.height, c = document.createElement('canvas'); c.width = W + 2 * bpx; c.height = H + 2 * bpx; const x = c.getContext('2d');
+          x.drawImage(bgc0, bpx, bpx);
+          x.drawImage(bgc0, 0, 0, 1, H, 0, bpx, bpx, H); x.drawImage(bgc0, W - 1, 0, 1, H, W + bpx, bpx, bpx, H); x.drawImage(bgc0, 0, 0, W, 1, bpx, 0, W, bpx); x.drawImage(bgc0, 0, H - 1, W, 1, bpx, H + bpx, W, bpx);
+          x.drawImage(bgc0, 0, 0, 1, 1, 0, 0, bpx, bpx); x.drawImage(bgc0, W - 1, 0, 1, 1, W + bpx, 0, bpx, bpx); x.drawImage(bgc0, 0, H - 1, 1, 1, 0, H + bpx, bpx, bpx); x.drawImage(bgc0, W - 1, H - 1, 1, 1, W + bpx, H + bpx, bpx, bpx);
+          bgc = c; }
+        const TW = cw * k, TH = chh * k, page = doc.addPage([TW + 2 * O, TH + 2 * O]);
         const jpg = await doc.embedJpg(await new Promise(r => bgc.toBlob(b => b.arrayBuffer().then(r), 'image/jpeg', 0.94)));
-        page.drawImage(jpg, { x: 0, y: 0, width: cw * k, height: chh * k });
+        page.drawImage(jpg, { x: MG, y: MG, width: TW + 2 * BL, height: TH + 2 * BL });
+        if (opt.print) {
+          page.setTrimBox(O, O, TW, TH); page.setBleedBox(MG, MG, TW + 2 * BL, TH + 2 * BL);
+          const K = PL.rgb(0, 0, 0), L = 18, G = BL + 3;   // kesim işaretleri taşma payının dışında
+          [[O, O, -1, -1], [O + TW, O, 1, -1], [O, O + TH, -1, 1], [O + TW, O + TH, 1, 1]].forEach(([x, y, dx, dy]) => {
+            page.drawLine({ start: { x: x + dx * G, y }, end: { x: x + dx * (G + L), y }, thickness: 0.5, color: K });
+            page.drawLine({ start: { x, y: y + dy * G }, end: { x, y: y + dy * (G + L) }, thickness: 0.5, color: K }); });
+          try { const inf = await font('/fonts/inter-400.ttf'); page.drawText(`${(DOM.projectTitleInput && DOM.projectTitleInput.value) || 'Tasarım'} · kesim ${Math.round(TW / 72 * 25.4)}×${Math.round(TH / 72 * 25.4)} mm · taşma 3 mm · ${new Date().toLocaleDateString('tr-TR')}`, { x: O, y: 9, size: 6.5, font: inf, color: PL.rgb(0.3, 0.3, 0.3) }); } catch (er) { }
+        }
         for (const [e, { f, fk }] of vec) {
           const fs = e.fontSize || 24, lh = fs * (e.lh || 1.2), L = lines(e), n = L.length, ls = parseFloat(e.letterSpacing) || 0;
           let y0 = e.y - ((n - 1) * lh) / 2; if (e.vAlign === 'flex-start') y0 = e.y - e.height / 2 + lh / 2; if (e.vAlign === 'flex-end') y0 = e.y + e.height / 2 - lh * (n - 0.5);
@@ -243,23 +260,29 @@
           const hex = /^#[0-9a-f]{6}$/i.test(e.fill || '') ? e.fill : '#000000', col = PL.rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
           if (ls) page.pushOperators(PL.setCharacterSpacing(ls * k));
           L.forEach((t, i) => { if (!t) return; const w = f.widthOfTextAtSize(t, fs) + ls * Math.max(0, [...t].length - 1); const xl = e.textAlign === 'left' ? e.x - e.width / 2 : e.textAlign === 'right' ? e.x + e.width / 2 - w : e.x - w / 2;
-            page.drawText(t, { x: xl * k, y: (chh - (y0 + i * lh + base)) * k, size: fs * k, font: f, color: col, opacity: e.opacity == null ? 1 : e.opacity }); });
+            page.drawText(t, { x: O + xl * k, y: O + (chh - (y0 + i * lh + base)) * k, size: fs * k, font: f, color: col, opacity: e.opacity == null ? 1 : e.opacity }); });
           if (ls) page.pushOperators(PL.setCharacterSpacing(0));
           nVec++;
         }
         nRas += pg.els.filter(e => e.type === 'text' && !vec.has(e) && !e.hidden).length;
       }
       const bytes = await doc.save(), a = document.createElement('a'), name = (DOM.projectTitleInput && DOM.projectTitleInput.value || 'tasarim').replace(/[^\wçğıöşüÇĞİÖŞÜ -]+/g, '').trim().slice(0, 60) || 'tasarim';
-      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = name + ' (matbaa).pdf'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      say(`✓ Matbaa PDF’i indirildi: ${nVec} yazı vektör (gömülü yazı tipi)${nRas ? ', ' + nRas + ' efektli/özel yazı yüksek çözünürlüklü görsel' : ''} · ${pages.length} sayfa`, 7000);
-      window.__lastPdf = { bytes, nVec, nRas, pages: pages.length };
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = name + (opt.print ? ' (matbaa, kesim payli).pdf' : ' (vektor).pdf'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      say(`✓ Matbaa PDF’i indirildi${opt.print ? ' (3 mm taşma payı + kesim işaretleri)' : ''}: ${nVec} yazı vektör (gömülü yazı tipi)${nRas ? ', ' + nRas + ' efektli/özel yazı yüksek çözünürlüklü görsel' : ''} · ${pages.length} sayfa`, 7000);
+      window.__lastPdf = { bytes, nVec, nRas, pages: pages.length, print: opt.print };
     });
   }
   function hookExport() {
     const dd = document.getElementById('exportDropdown'), ref = document.getElementById('btnExportPDF'); if (!dd || !ref || document.getElementById('btnExportPDFVec')) return !!dd;
     const bt = document.createElement('button'); bt.id = 'btnExportPDFVec'; bt.className = ref.className;
-    bt.innerHTML = '<span class="font-medium text-gray-700 dark:text-gray-200 group-hover:text-purple-600">Matbaa PDF’i</span><span class="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-canva-surface text-gray-500">Vektör yazı</span>';
-    bt.addEventListener('click', () => { dd.classList.add('hidden'); exportPdf().catch(() => { }); }); ref.after(bt); return true;
+    bt.innerHTML = '<span class="font-medium text-gray-700 dark:text-gray-200 group-hover:text-purple-600">🖨️ Matbaa PDF</span><span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">Vektör · kesim payı</span>';
+    bt.title = 'Baskıya hazır PDF: yazılar vektör ve yazı tipleri gömülü, 3 mm taşma payı, kesim işaretleri';
+    bt.addEventListener('click', () => { dd.classList.add('hidden'); exportPdf().catch(() => { }); }); ref.after(bt);
+    // eski "Matbaa PDF" (tümü resim, gerilmiş taşma payı) tek seçenekte birleşti: eski düğmeler yenisini çalıştırır
+    const old = () => { const o = document.getElementById('btnExportPrePressPDF'); if (o && !o.__mp) { o.__mp = 1; o.style.display = 'none'; } };
+    old(); setTimeout(old, 1500); setTimeout(old, 5000);
+    document.addEventListener('click', ev => { const o = ev.target.closest && ev.target.closest('#btnExportPrePressPDF, #btnMagicPrePress'); if (!o) return; ev.preventDefault(); ev.stopImmediatePropagation(); try { dd.classList.add('hidden'); } catch (er) { } exportPdf().catch(() => { }); }, true);
+    return true;
   }
   if (!hookExport()) { let n = 0; const t = setInterval(() => { if (hookExport() || ++n > 60) clearInterval(t); }, 500); }
 
