@@ -138,6 +138,7 @@
     } else if (sel && (sel.type === 'svglayer' || sel.type === 'shape')) {
       L.push({ i: '🎨', t: 'Rengini değiştir', form: [F('c', 'Hangi renk?', 'örn. lacivert, altın')], run: v => 'Seçili şeklin rengini ' + v.c + ' yap' });
     }
+    const mark = g => L.forEach(x => { if (!x.g) x.g = g; }); mark('sel');   // gruplar: seçili öğe · tasarıma ekle · düzenle ve iyileştir
     if (c.event || c.speaker) L.push({ i: '🎤', t: c.speaker ? 'Konuşmacı ekle' : 'Konuşmacı ekle', form: [F('n', 'Ad soyad (unvanıyla)', 'örn. Prof. Dr. Ayşe Demir'), F('r', 'Birim / görev (isteğe bağlı)', 'örn. Tarih Bölümü')], run: v => 'Tasarıma konuşmacı bilgisini ekle: "' + v.n + '"' + (v.r ? ', altında küçük yazıyla "' + v.r + '"' : '') + '. Mevcut konuşmacı satırı varsa onun altına aynı stilde ekle; yoksa başlığın altına uygun boyutta yerleştir. Diğer öğelerle çakıştırma.' });
     if (c.photo) L.push({ i: '🖼️', t: 'Arka plan fotoğrafını değiştir', form: [F('p', 'Yeni fotoğrafta ne olsun?', 'örn. kampüste öğrenciler, gün batımı', '')], act: v => photoSwap(c.photo, v.p) });
     else L.push({ i: '🖼️', t: 'Fotoğraf ekle', act: () => { try { addPhoto('rect'); say('Fotoğraf çerçevesi eklendi: içine görsel sürükleyin ya da seçip “Fotoğrafı yapay zekâyla değiştir”i kullanın', 6000); } catch (e) { } } });
@@ -145,11 +146,13 @@
     if (!c.date && (c.event || c.speaker)) L.push({ i: '📅', t: 'Tarih, saat ve yer ekle', form: [F('d', 'Tarih', 'örn. 14 Mart 2027'), F('s', 'Saat', 'örn. 14.00'), F('y', 'Yer', 'örn. Kongre Merkezi')], run: v => 'Tasarıma etkinlik bilgisi ekle (ekle): ' + [v.d && 'tarih ' + v.d, v.s && 'saat ' + v.s, v.y && 'yer ' + v.y].filter(Boolean).join(', ') + '. Başlığın altına, okunur ve düzenli yerleştir.' });
     if (!c.qr) L.push({ i: '🔳', t: c.event ? 'Kayıt için QR ekle' : 'QR kod ekle', form: [F('u', 'Bağlantı', 'örn. kayit.artuklu.edu.tr', 'https://www.artuklu.edu.tr')], act: v => MP() ? MP().styledQr(v.u).catch(() => qr(v.u)) : qr(v.u) });
     if (!c.logo) L.push({ i: '🏛️', t: 'MAÜ logosunu ekle', act: () => logo() });
+    L.push({ i: '📝', t: 'Not ekle', form: [F('n', 'Not (ekip için, tasarımda görünmez)', 'örn. Tarih kesinleşince güncellenecek')], act: v => note(v.n) });
+    mark('ekle');
     if (MP()) { if (c.photo) L.push({ i: '🎨', t: 'Renkleri fotoğrafa uyarla', act: () => MP().paletteFromPhoto().catch(() => { }) });
       L.push({ i: '👁️', t: 'Okunurluğu düzelt (kontrast)', act: () => MP().fixContrast().catch(() => { }) }, { i: '🔤', t: 'Yazı tipi eşleştir', act: () => MP().fontPairDialog() });
       if (c.photo) L.push({ i: '🎯', t: 'Fotoğrafları akıllı kırp', act: () => MP().smartCropAll().catch(() => { }) }); }
-    L.push({ i: '📝', t: 'Not ekle', form: [F('n', 'Not (ekip için, tasarımda görünmez)', 'örn. Tarih kesinleşince güncellenecek')], act: v => note(v.n) });
     L.push({ i: '🔍', t: 'Tasarımı değerlendir', act: () => { const b = document.getElementById('v3Crit'); if (b) b.click(); else if (window.madiPlus && madiPlus.critiqueDialog) madiPlus.critiqueDialog(); } });
+    mark('arac');
     return L;
   }
   /* yerel (yapay zekâsız) eylemler */
@@ -185,7 +188,8 @@
     const render = () => {
       const sel = selNow ? state.elements.find(e => e.id === selNow) : null; list = suggestions(sel); sugFor = (sel ? sel.id : '') + ':' + state.elements.length;
       const head = sel ? `<div class="aie-h">${sel.type === 'text' ? 'Seçili yazı için' : sel.type === 'photo' || sel.type === 'image' ? 'Seçili fotoğraf için' : 'Seçili öğe için'}</div>` : '<div class="aie-h">Bu tasarım için öneriler</div>';
-      sg.innerHTML = head + list.map((s, i) => `<button type="button" data-si="${i}" role="menuitem"><span aria-hidden="true">${s.i}</span>${esc(s.t)}</button>`).join('') +
+      const GH = { ekle: 'Tasarıma ekle', arac: 'Düzenle ve iyileştir' }; let lastG = sel ? 'sel' : '';
+      sg.innerHTML = (sel ? head : '') + list.map((s, i) => { let h = ''; if (s.g !== lastG) { lastG = s.g; if (GH[s.g]) h = `<div class="aie-h aie-g">${GH[s.g]}</div>`; } return h + `<button type="button" data-si="${i}" role="menuitem"><span aria-hidden="true">${s.i}</span>${esc(s.t)}</button>`; }).join('') +
         `<button type="button" class="ai" data-ais role="menuitem"><span aria-hidden="true">✨</span>Yapay zekâ önersin</button>` + (aiSug && aiSug.for === sugFor ? aiSug.list.map((s, i) => `<button type="button" class="ai2" data-ai2="${i}" title="${esc(s.why)}"><span aria-hidden="true">✨</span>${esc(s.label)}</button>`).join('') : '');
     };
     const openSug = () => { bar.classList.add('open'); bar.classList.remove('done'); mf.hidden = true; render(); };
@@ -271,7 +275,7 @@
 .aie-i{font-size:15px}.aie-f input{flex:1;min-width:0;background:none;border:0;outline:none;color:#fafafa;font:13.5px Inter,system-ui,sans-serif}.aie-f input::placeholder{color:#a1a1aa}
 .aie-f button{height:30px;padding:0 14px;border:0;border-radius:999px;background:#8f1860;color:#fff;font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer;flex:none}.aie-f button:hover{background:#a8236f}.aie.busy .aie-f button{opacity:.7;cursor:progress}
 .aie-s{display:none;flex-wrap:wrap;gap:6px;margin-top:8px;padding:10px;border-radius:14px;background:#18181bf2;border:1px solid #3f3f46;box-shadow:0 12px 30px #0006;max-height:min(60vh,420px);overflow:auto}.aie.open .aie-s{display:flex}.aie.busy .aie-s,.aie.done .aie-s,.aie-s.hid{display:none!important}
-.aie-h{flex-basis:100%;font-size:11px;font-weight:700;color:#a1a1aa;text-transform:uppercase;letter-spacing:.06em;margin:0 2px 2px}
+.aie-h{flex-basis:100%;font-size:11px;font-weight:700;color:#a1a1aa;text-transform:uppercase;letter-spacing:.06em;margin:0 2px 2px}.aie-g{margin-top:8px;padding-top:9px;border-top:1px solid #27272a}
 .aie-s button{display:inline-flex;align-items:center;gap:6px}.aie-s button span{font-size:13px}.aie-s button.ai{border-color:#8f1860;color:#fff;background:#8f186033}.aie-s button.ai2{border-color:#8f186099;background:#8f18601a}.aie-s button:disabled{opacity:.7}
 .aie-sb{display:inline-flex!important;align-items:center;gap:5px;background:#27272a!important;border:1px solid #3f3f46!important;color:#fafafa!important;font-weight:600!important}.aie-sb:hover{border-color:#8f1860!important}
 .aie-m{margin-top:8px;padding:12px 14px;border-radius:14px;background:#18181bf7;border:1px solid #8f1860;box-shadow:0 12px 30px #0006;display:flex;flex-direction:column;gap:8px}.aie-m[hidden]{display:none}
