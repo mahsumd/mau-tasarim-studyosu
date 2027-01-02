@@ -16755,7 +16755,8 @@ html:not(.dark) #tpPro h2{color:#18181b}html:not(.dark) .tp-k{background:#fff;bo
     if (narrow) {   // üst çubukta yer yoksa: üst çubuğun hemen altında, tuval alanının ortasında
       let ws = DOM.posterCanvas.parentElement; while (ws && ws !== document.body && !/(auto|scroll|hidden)/.test(getComputedStyle(ws).overflow)) ws = ws.parentElement;
       const r = ws && ws !== document.body ? ws.getBoundingClientRect() : { left: 0, width: innerWidth }, hb = (un.closest('header') || un.parentElement).getBoundingClientRect().bottom;
-      const w = Math.min(560, r.width - 32), L = Math.round(r.left + r.width / 2 - w / 2) + 'px', T = Math.round(hb + 6) + 'px';
+      const ct = document.getElementById('contextToolbar'), cr = ct && getComputedStyle(ct).display !== 'none' && !ct.classList.contains('hidden') ? ct.getBoundingClientRect() : null, top = cr && cr.height > 0 && cr.bottom > hb ? cr.bottom : hb;   // seçim araç çubuğu açıksa onun altına
+      const w = Math.min(560, r.width - 32), L = Math.round(r.left + r.width / 2 - w / 2) + 'px', T = Math.round(top + 6) + 'px';
       if (bar.style.left !== L) bar.style.left = L; if (bar.style.width !== w + 'px') bar.style.width = w + 'px'; if (bar.style.top !== T) bar.style.top = T; return;
     }
     const w = Math.min(600, b.left - a.right - 48), L = Math.round((a.right + b.left) / 2 - w / 2) + 'px', T = Math.round(a.top + a.height / 2 - 19) + 'px';
